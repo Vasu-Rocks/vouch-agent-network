@@ -131,7 +131,7 @@ The chain reveals an edited or removed earlier row. It does not stop someone wit
 | key | TEXT PK | `network_state` |
 | value | TEXT | `running` or `stopped` |
 
-The operator token is kept in a separate ignored file, not in the database.
+The operator token is kept only in memory while the server runs, not in the database.
 
 ## API
 

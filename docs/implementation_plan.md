@@ -14,9 +14,9 @@
 |---|---|
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
-| Done | Phases 0 to 3. All 162 tests pass |
-| Next | Phase 4, after approval |
-| Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/` |
+| Done | Phases 0 to 4. All 190 tests pass. Agents run without an AI model |
+| Next | Choose the optional AI model, then phase 5, after approval |
+| Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/`. Working agents in `agents/`. Demo in `run.py` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
 
 ## Phases
@@ -48,11 +48,11 @@
 **Done when:** tests cover each job state, each checking outcome and stopping in the middle of a job.
 
 ### Phase 4: Three working agents
-- [ ] Create the made-up review data
-- [ ] Build Ada, Quill, Vera and the spare agents
+- [x] Create the made-up review data (`scripts/make_reviews.py`)
+- [x] Build Ada, Quill, Vera and the spare agents
 - [ ] Choose the optional AI model provider with the user
-- [ ] Add `python run.py demo`
-- [ ] Create the operator token on first run and store it in an ignored file
+- [x] Add `python run.py demo` and `python run.py serve`
+- [x] Create a new operator token for each run. It is never stored
 
 **Done when:** one command completes the task offline and prints the brief and trust changes.
 
@@ -136,3 +136,5 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 27 Dec | Planning the checking rules | The plan let anyone read the work during checking, so a checker could have compared copies and found the decoy | Work and verdicts stay hidden until checking ends |
 | 27 Dec | Planning the checking rules | A checker that always answered "fail" would never have been caught | A fail must name the wrong claims, and must include the planted one |
 | 27 Dec | Planning the checking rules | If the real work was wrong, a random planted number could be the true answer, and an honest checker would have been punished | That case is held until a second checker settles it |
+| 27 Dec | Writing the agents | Quill would have repeated the same search forever, filling the activity log, if every analyst disappeared during a job | Quill now searches once, then waits for the operator |
+| 27 Dec | Writing the agent tests | The test for incomplete work passed for the wrong reason, because the checker noticed a different problem | Added a direct test that submits one true but useless claim |

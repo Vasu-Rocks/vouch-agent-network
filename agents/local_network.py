@@ -1,0 +1,126 @@
+"""Starts a private network on this computer, for the demo and the attacks."""
+
+import secrets
+import socket
+import tempfile
+import threading
+import time
+from collections.abc import Iterable
+from pathlib import Path
+from types import TracebackType
+from typing import Any, Self
+
+import httpx
+import uvicorn
+
+from agents.client import Agent, Owner, Refused, result_of
+from vouch.server import create_app
+
+HOST = "127.0.0.1"
+
+
+class LocalNetwork:
+    """A server with a new, empty database. Use it in a `with` block."""
+
+    def __init__(self, port: int = 0) -> None:
+        """Port 0 picks any free port."""
+        self.token = secrets.token_urlsafe(24)
+        self._folder = tempfile.TemporaryDirectory(prefix="vouch-", ignore_cleanup_errors=True)
+        # Opening the port here gives a clear error if another program is using it.
+        self._socket = socket.socket()
+        try:
+            self._socket.bind((HOST, port))
+        except OSError as error:
+            self._socket.close()
+            self._folder.cleanup()
+            raise SystemExit(f"Port {port} is already in use. Try --port with another.") from error
+        self.url = f"http://{HOST}:{self._socket.getsockname()[1]}"
+        app = create_app(Path(self._folder.name) / "vouch.db", self.token)
+        self._server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+        self._thread = threading.Thread(
+            target=self._server.run, kwargs={"sockets": [self._socket]}, daemon=True
+        )
+        self.http = httpx.Client(base_url=self.url, timeout=30)
+
+    def __enter__(self) -> Self:
+        self._thread.start()
+        deadline = time.monotonic() + 15
+        while not self._server.started:
+            if time.monotonic() > deadline or not self._thread.is_alive():
+                raise SystemExit("The server did not start.")
+            time.sleep(0.02)
+        return self
+
+    def __exit__(
+        self,
+        kind: type[BaseException] | None,
+        error: BaseException | None,
+        trace: TracebackType | None,
+    ) -> None:
+        self.http.close()
+        self._server.should_exit = True
+        self._thread.join(timeout=5)
+        self._socket.close()
+        self._folder.cleanup()
+
+    # --- Things a person does ---------------------------------------------------
+
+    def operator(self, path: str, reason: str, **body: Any) -> Any:
+        headers = {"X-Operator-Token": self.token}
+        return result_of(
+            self.http.post(f"/operator{path}", json={"reason": reason, **body}, headers=headers)
+        )
+
+    def add(self, kind: type[Agent], name: str, owner: str, trust: float = 0) -> Agent:
+        """Register an agent with its own made-up owner, and vouch for it."""
+        agent = kind(name, Owner(owner, self.http), self.http)
+        if trust:
+            self.operator(
+                f"/agents/{agent.id}/vouch", f"I tested {name} and trust it to start.", points=trust
+            )
+        return agent
+
+    def ask_for_brief(self) -> str:
+        job = self.operator(
+            "/jobs",
+            "The product team needs a summary for Monday.",
+            skill="brief.write",
+            title="Write a brief on our customer reviews",
+            dataset="reviews",
+            value=15,
+        )
+        return job["id"]
+
+    # --- Reading ------------------------------------------------------------------
+
+    def job(self, job_id: str) -> dict[str, Any]:
+        return result_of(self.http.get(f"/jobs/{job_id}"))
+
+    def jobs(self) -> list[dict[str, Any]]:
+        return result_of(self.http.get("/jobs"))
+
+    def trust(self, agent: Agent) -> float:
+        return result_of(self.http.get(f"/agents/{agent.id}"))["trust"]
+
+    def log(self) -> dict[str, Any]:
+        return result_of(self.http.get("/events?limit=500"))
+
+
+def run_agents(agents: Iterable[Agent]) -> bool:
+    """Give each agent one turn. Return False if none of them had anything to do."""
+    busy = False
+    for agent in agents:
+        try:
+            busy = agent.step() or busy
+        except Refused as refused:
+            if refused.status != 423:  # Paused or stopped agents just wait.
+                raise
+    return busy
+
+
+def run_until_quiet(agents: Iterable[Agent], max_turns: int = 100) -> None:
+    agents = list(agents)
+    for _ in range(max_turns):
+        if not run_agents(agents):
+            return
+    raise RuntimeError("The agents did not finish in time")

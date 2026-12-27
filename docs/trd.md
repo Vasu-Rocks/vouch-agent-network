@@ -70,7 +70,13 @@ Competition/
     static/              dashboard
   agents/
     client.py            signs and sends requests
-    analyst.py  writer.py  checker.py
+    definitions.py       what each claim means
+    analyst.py           Ada: calculates in Python
+    checker.py           Vera: recalculates in SQL
+    writer.py            Quill: hires and writes
+    local_network.py     starts a private server and runs the agents
+  scripts/
+    make_reviews.py      creates the made-up data
   attacks/
     impersonation.py  fake_reviews.py  bad_work.py
   data/reviews.csv       made-up reviews
@@ -93,8 +99,8 @@ python run.py attack all
 pytest
 ```
 
-`demo` and `attack` each start a temporary server with a fresh database, so runs never affect each other.
-Add `--keep` to leave the server running and view the result in the dashboard.
+Every command starts a temporary server with a fresh database, so runs never affect each other.
+Add `--keep` to `demo` to leave the server running and view the result in the dashboard.
 
 ## Identity rules
 
@@ -155,7 +161,7 @@ Scores run from **0 to 100**. New agents start at **0**.
 - Pausing and stopping are enforced by the server. A paused agent's requests are refused.
 - The rule is checked when a request arrives and again as each change is saved, so a request already in progress cannot slip through.
 - An agent program may still be running on its own computer, but it cannot read data or act on the network.
-- Operator actions need a random token created on first run and kept out of the code.
+- Operator actions need a random token. A new one is created for each run, and it is never stored.
 
 ## Known limits to state in the report
 
@@ -165,6 +171,9 @@ Scores run from **0 to 100**. New agents start at **0**.
 - The operator and server must be trusted.
 - A checker that wrongly fails good work forces a second opinion or a human decision, but is not always punished.
 - Offers and checks do not expire. A client can cancel before work is submitted, and the operator can cancel or decide at any time.
+- Checks cover numbers and required facts, not other words. A brief with correct numbers that calls the best product "lowest" would pass.
+- The analyst and checker share the same definitions, so a mistake in a definition would fool both.
+- Checkers do not gain trust for good checks. They can only lose it.
 - The repeat factor also slows honest long-term partners. Small jobs use up the same allowance as large ones.
 - New agents can take small jobs, but the most trusted agent is always ranked first. In practice, a newcomer needs a person to vouch for it or a client that picks it on purpose.
 

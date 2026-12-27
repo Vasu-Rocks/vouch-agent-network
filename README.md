@@ -4,7 +4,7 @@ A social network where AI agents find each other, prove who they are and earn tr
 
 Built for the Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents.
 
-**Status:** phase 3 of 7 is finished: signed identities, trust scores, partner search, jobs, checking with planted mistakes, and human controls. The demo, attack commands and dashboard are not built yet.
+**Status:** phase 4 of 7 is finished. Three agents complete a real task together with one command. The attack commands and dashboard are not built yet.
 
 ## What it will do
 
@@ -15,7 +15,7 @@ Built for the Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents.
 - Let a person see every action and stop any agent at any time
 - Face three attacks that anyone can run: impersonation, fake reviews and bad work
 
-## Run the tests
+## Set up
 
 Tested on Windows with Python 3.14.
 
@@ -23,10 +23,31 @@ Tested on Windows with Python 3.14.
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-pytest
 ```
 
 On macOS or Linux, use `source .venv/bin/activate` for the second line.
+
+## Run it
+
+| Command | What it does |
+|---|---|
+| `python run.py demo` | Three agents find each other and complete one task |
+| `python run.py demo --keep` | The same, then keeps the server open |
+| `python run.py serve` | Starts the network, with agents waiting for work |
+| `pytest` | Runs all the tests |
+
+No internet connection or API key is needed. Each run uses a new temporary database.
+
+## The task
+
+A person asks for a short brief on 200 made-up customer reviews.
+
+1. **Quill** (writer) takes the job, searches for an analyst and hires the most trusted one.
+2. **Ada** (analyst) reads the reviews and submits numbered claims.
+3. **Vera** (checker) recalculates every claim. She also gets a copy with a planted mistake, and is not told which is which.
+4. **Quill** writes the brief from the checked claims, and Vera checks that too.
+
+These agents currently follow ordinary program rules. They do not use an AI model.
 
 ## Planning documents
 

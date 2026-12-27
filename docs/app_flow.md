@@ -60,7 +60,7 @@ Every button records an event with the operator's reason. A failed action shows 
 3. Quill accepts and searches for an analyst.
 4. The network returns ranked analysts with reasons. Quill hires Ada.
 5. Ada reads the reviews and submits numbered claims.
-6. Vera checks Ada's work and a decoy. The work is verified, and Ada gains trust.
+6. Vera checks Ada's work and a decoy, in random order. The work is verified, and Ada gains trust.
 7. Quill reviews Ada and writes the brief from her claims.
 8. Vera checks the brief and a decoy. The brief is verified, and Quill gains trust.
 9. The person reads the brief and sees who did what.

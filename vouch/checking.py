@@ -94,8 +94,8 @@ def start_round(conn: sqlite3.Connection, job_id: str) -> None:
         actor="network",
         action="check.assigned",
         subject=job_id,
-        reason=f"{checker['name']} was picked at random from {len(checkers)} independent "
-        f"checkers with trust of at least {MIN_CHECKER_TRUST}.",
+        reason=f"{checker['name']} was picked at random. Independent checkers with trust of "
+        f"at least {MIN_CHECKER_TRUST}: {len(checkers)}.",
         details={"checker_id": checker["id"], "round": round_number},
     )
 

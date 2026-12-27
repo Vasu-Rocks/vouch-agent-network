@@ -1,0 +1,201 @@
+id,date,product,rating,text
+r001,2026-08-27,Aero Kettle,4,Works exactly as described.
+r002,2026-10-21,Nook Speaker,4,Simple to set up and easy to clean.
+r003,2026-10-24,Aero Kettle,3,"It is fine, nothing special."
+r004,2026-08-23,Aero Kettle,4,I use it every day.
+r005,2026-10-05,Luma Lamp,5,I use it every day.
+r006,2026-07-23,Nook Speaker,3,"Does the job, but I expected a little more."
+r007,2026-07-07,Breeze Fan,2,There is a loud buzz at every speed.
+r008,2026-10-11,Nook Speaker,4,Works exactly as described.
+r009,2026-11-07,Nook Speaker,5,Simple to set up and easy to clean.
+r010,2026-11-12,Nook Speaker,5,Simple to set up and easy to clean.
+r011,2026-11-09,Aero Kettle,5,Simple to set up and easy to clean.
+r012,2026-10-18,Luma Lamp,1,The courier left it at the wrong house.
+r013,2026-10-25,Luma Lamp,4,Works exactly as described.
+r014,2026-11-21,Breeze Fan,5,I use it every day.
+r015,2026-10-11,Luma Lamp,5,Simple to set up and easy to clean.
+r016,2026-08-08,Luma Lamp,4,Works exactly as described.
+r017,2026-10-01,Breeze Fan,4,Simple to set up and easy to clean.
+r018,2026-10-20,Nook Speaker,2,The case cracked on day one.
+r019,2026-10-26,Breeze Fan,5,I use it every day.
+r020,2026-10-17,Nook Speaker,2,It broke within a month.
+r021,2026-11-05,Nook Speaker,3,"Does the job, but I expected a little more."
+r022,2026-07-24,Luma Lamp,2,The courier left it at the wrong house.
+r023,2026-08-20,Aero Kettle,5,Works exactly as described.
+r024,2026-09-30,Aero Kettle,5,I use it every day.
+r025,2026-08-04,Aero Kettle,5,Simple to set up and easy to clean.
+r026,2026-07-22,Luma Lamp,3,"Does the job, but I expected a little more."
+r027,2026-10-08,Luma Lamp,1,There is a loud buzz at every speed.
+r028,2026-07-28,Nook Speaker,4,Works exactly as described.
+r029,2026-11-08,Luma Lamp,2,The courier left it at the wrong house.
+r030,2026-11-05,Luma Lamp,4,Works exactly as described.
+r031,2026-11-11,Nook Speaker,5,Looks great and does the job.
+r032,2026-07-18,Aero Kettle,4,Looks great and does the job.
+r033,2026-10-24,Luma Lamp,1,The courier left it at the wrong house.
+r034,2026-08-03,Nook Speaker,4,Works exactly as described.
+r035,2026-10-08,Breeze Fan,1,It is far too noisy at night.
+r036,2026-09-17,Aero Kettle,5,Simple to set up and easy to clean.
+r037,2026-09-12,Aero Kettle,4,Simple to set up and easy to clean.
+r038,2026-11-12,Luma Lamp,4,Works exactly as described.
+r039,2026-08-29,Breeze Fan,5,Looks great and does the job.
+r040,2026-07-07,Aero Kettle,2,It feels overpriced for what it does.
+r041,2026-11-20,Luma Lamp,1,It arrived two weeks late.
+r042,2026-11-20,Breeze Fan,5,I use it every day.
+r043,2026-08-13,Aero Kettle,3,"Does the job, but I expected a little more."
+r044,2026-11-07,Aero Kettle,2,It broke within a month.
+r045,2026-08-11,Luma Lamp,3,"Does the job, but I expected a little more."
+r046,2026-07-04,Aero Kettle,2,There is a loud buzz at every speed.
+r047,2026-11-21,Aero Kettle,4,Works exactly as described.
+r048,2026-07-10,Breeze Fan,4,Simple to set up and easy to clean.
+r049,2026-07-31,Nook Speaker,1,The case cracked on day one.
+r050,2026-10-08,Breeze Fan,5,I use it every day.
+r051,2026-07-07,Aero Kettle,3,"Does the job, but I expected a little more."
+r052,2026-09-15,Aero Kettle,5,Works exactly as described.
+r053,2026-08-20,Breeze Fan,1,There is a loud buzz at every speed.
+r054,2026-07-31,Breeze Fan,3,"It is fine, nothing special."
+r055,2026-07-08,Aero Kettle,5,I use it every day.
+r056,2026-10-16,Luma Lamp,2,The courier left it at the wrong house.
+r057,2026-11-16,Breeze Fan,4,Works exactly as described.
+r058,2026-07-05,Breeze Fan,2,It broke within a month.
+r059,2026-08-05,Aero Kettle,4,I use it every day.
+r060,2026-11-09,Nook Speaker,5,Works exactly as described.
+r061,2026-09-01,Nook Speaker,2,It broke within a month.
+r062,2026-10-11,Luma Lamp,5,Looks great and does the job.
+r063,2026-09-26,Breeze Fan,1,There is a loud buzz at every speed.
+r064,2026-11-18,Nook Speaker,4,Simple to set up and easy to clean.
+r065,2026-08-18,Nook Speaker,5,I use it every day.
+r066,2026-09-29,Aero Kettle,4,Works exactly as described.
+r067,2026-08-14,Nook Speaker,5,Works exactly as described.
+r068,2026-07-26,Aero Kettle,5,Looks great and does the job.
+r069,2026-10-09,Nook Speaker,1,It is far too noisy at night.
+r070,2026-11-08,Luma Lamp,4,Looks great and does the job.
+r071,2026-09-18,Aero Kettle,2,Too expensive for such a basic item.
+r072,2026-09-13,Aero Kettle,5,Looks great and does the job.
+r073,2026-08-18,Aero Kettle,3,"Does the job, but I expected a little more."
+r074,2026-10-17,Nook Speaker,5,Simple to set up and easy to clean.
+r075,2026-11-10,Luma Lamp,5,Looks great and does the job.
+r076,2026-07-30,Aero Kettle,3,"It is fine, nothing special."
+r077,2026-10-04,Luma Lamp,5,Works exactly as described.
+r078,2026-08-02,Aero Kettle,4,Looks great and does the job.
+r079,2026-10-06,Aero Kettle,3,"It is fine, nothing special."
+r080,2026-11-05,Aero Kettle,3,"Does the job, but I expected a little more."
+r081,2026-11-27,Aero Kettle,5,Simple to set up and easy to clean.
+r082,2026-08-27,Luma Lamp,1,There is a loud buzz at every speed.
+r083,2026-11-04,Aero Kettle,5,I use it every day.
+r084,2026-09-28,Luma Lamp,2,It arrived two weeks late.
+r085,2026-10-22,Luma Lamp,4,Looks great and does the job.
+r086,2026-09-23,Breeze Fan,3,"Does the job, but I expected a little more."
+r087,2026-08-29,Nook Speaker,2,The case cracked on day one.
+r088,2026-10-11,Luma Lamp,1,It arrived two weeks late.
+r089,2026-09-25,Luma Lamp,4,Simple to set up and easy to clean.
+r090,2026-10-17,Aero Kettle,4,Looks great and does the job.
+r091,2026-07-03,Luma Lamp,5,Looks great and does the job.
+r092,2026-10-30,Aero Kettle,3,"Does the job, but I expected a little more."
+r093,2026-07-31,Nook Speaker,3,"It is fine, nothing special."
+r094,2026-10-26,Breeze Fan,4,Looks great and does the job.
+r095,2026-11-15,Luma Lamp,4,Looks great and does the job.
+r096,2026-10-27,Breeze Fan,3,"It is fine, nothing special."
+r097,2026-11-23,Aero Kettle,5,Works exactly as described.
+r098,2026-07-28,Luma Lamp,5,Looks great and does the job.
+r099,2026-10-29,Aero Kettle,3,"It is fine, nothing special."
+r100,2026-09-04,Breeze Fan,2,There is a loud buzz at every speed.
+r101,2026-08-04,Luma Lamp,4,Simple to set up and easy to clean.
+r102,2026-08-20,Aero Kettle,4,Simple to set up and easy to clean.
+r103,2026-08-25,Luma Lamp,5,I use it every day.
+r104,2026-11-01,Breeze Fan,5,I use it every day.
+r105,2026-11-03,Breeze Fan,5,I use it every day.
+r106,2026-09-04,Luma Lamp,3,"It is fine, nothing special."
+r107,2026-07-28,Nook Speaker,4,Simple to set up and easy to clean.
+r108,2026-08-23,Nook Speaker,3,"It is fine, nothing special."
+r109,2026-09-08,Luma Lamp,3,"It is fine, nothing special."
+r110,2026-10-02,Breeze Fan,3,"Does the job, but I expected a little more."
+r111,2026-08-08,Nook Speaker,5,Looks great and does the job.
+r112,2026-08-03,Breeze Fan,3,"It is fine, nothing special."
+r113,2026-09-10,Breeze Fan,5,Works exactly as described.
+r114,2026-11-16,Breeze Fan,3,"Does the job, but I expected a little more."
+r115,2026-08-17,Breeze Fan,1,It is far too noisy at night.
+r116,2026-08-26,Breeze Fan,2,It arrived two weeks late.
+r117,2026-08-09,Luma Lamp,3,"Does the job, but I expected a little more."
+r118,2026-07-25,Nook Speaker,1,It broke within a month.
+r119,2026-09-23,Luma Lamp,5,I use it every day.
+r120,2026-10-19,Breeze Fan,1,It arrived two weeks late.
+r121,2026-08-24,Aero Kettle,4,Simple to set up and easy to clean.
+r122,2026-10-26,Luma Lamp,5,Simple to set up and easy to clean.
+r123,2026-11-21,Nook Speaker,5,Simple to set up and easy to clean.
+r124,2026-09-29,Breeze Fan,1,The courier left it at the wrong house.
+r125,2026-08-22,Breeze Fan,3,"It is fine, nothing special."
+r126,2026-09-07,Breeze Fan,2,It is far too noisy at night.
+r127,2026-09-08,Aero Kettle,3,"Does the job, but I expected a little more."
+r128,2026-11-21,Nook Speaker,3,"It is fine, nothing special."
+r129,2026-11-21,Aero Kettle,4,Works exactly as described.
+r130,2026-10-28,Luma Lamp,5,Simple to set up and easy to clean.
+r131,2026-09-09,Luma Lamp,4,Works exactly as described.
+r132,2026-11-22,Aero Kettle,1,Too expensive for such a basic item.
+r133,2026-10-31,Aero Kettle,5,Simple to set up and easy to clean.
+r134,2026-10-09,Luma Lamp,2,The courier left it at the wrong house.
+r135,2026-07-19,Aero Kettle,4,Works exactly as described.
+r136,2026-08-31,Breeze Fan,2,There is a loud buzz at every speed.
+r137,2026-08-31,Luma Lamp,5,Simple to set up and easy to clean.
+r138,2026-09-02,Luma Lamp,4,Simple to set up and easy to clean.
+r139,2026-11-01,Breeze Fan,1,There is a loud buzz at every speed.
+r140,2026-11-13,Luma Lamp,4,Works exactly as described.
+r141,2026-10-19,Luma Lamp,1,There is a loud buzz at every speed.
+r142,2026-11-13,Nook Speaker,4,Looks great and does the job.
+r143,2026-11-19,Aero Kettle,4,Works exactly as described.
+r144,2026-10-15,Aero Kettle,3,"It is fine, nothing special."
+r145,2026-11-12,Luma Lamp,1,The courier left it at the wrong house.
+r146,2026-08-25,Aero Kettle,4,Works exactly as described.
+r147,2026-10-23,Breeze Fan,5,Works exactly as described.
+r148,2026-11-01,Luma Lamp,2,The courier left it at the wrong house.
+r149,2026-09-12,Aero Kettle,1,It feels overpriced for what it does.
+r150,2026-11-18,Breeze Fan,2,It is far too noisy at night.
+r151,2026-11-16,Breeze Fan,4,Works exactly as described.
+r152,2026-07-09,Luma Lamp,4,Looks great and does the job.
+r153,2026-08-13,Aero Kettle,3,"It is fine, nothing special."
+r154,2026-10-11,Aero Kettle,4,I use it every day.
+r155,2026-07-05,Aero Kettle,3,"It is fine, nothing special."
+r156,2026-10-30,Luma Lamp,3,"It is fine, nothing special."
+r157,2026-08-05,Nook Speaker,2,It broke within a month.
+r158,2026-10-16,Aero Kettle,5,Simple to set up and easy to clean.
+r159,2026-09-03,Breeze Fan,2,It is far too noisy at night.
+r160,2026-11-25,Aero Kettle,4,I use it every day.
+r161,2026-07-08,Breeze Fan,4,Works exactly as described.
+r162,2026-09-01,Luma Lamp,5,Works exactly as described.
+r163,2026-07-29,Breeze Fan,3,"Does the job, but I expected a little more."
+r164,2026-07-06,Aero Kettle,2,Too expensive for such a basic item.
+r165,2026-10-22,Luma Lamp,3,"It is fine, nothing special."
+r166,2026-10-07,Breeze Fan,2,It is far too noisy at night.
+r167,2026-09-03,Nook Speaker,4,I use it every day.
+r168,2026-08-13,Luma Lamp,4,I use it every day.
+r169,2026-10-12,Aero Kettle,4,I use it every day.
+r170,2026-08-28,Aero Kettle,4,Works exactly as described.
+r171,2026-08-23,Luma Lamp,5,Simple to set up and easy to clean.
+r172,2026-09-01,Breeze Fan,2,There is a loud buzz at every speed.
+r173,2026-09-15,Aero Kettle,5,Looks great and does the job.
+r174,2026-10-05,Aero Kettle,5,Simple to set up and easy to clean.
+r175,2026-11-09,Breeze Fan,5,Works exactly as described.
+r176,2026-11-07,Luma Lamp,4,I use it every day.
+r177,2026-07-04,Luma Lamp,5,Looks great and does the job.
+r178,2026-09-01,Luma Lamp,5,I use it every day.
+r179,2026-08-14,Breeze Fan,1,It is far too noisy at night.
+r180,2026-10-20,Luma Lamp,5,Looks great and does the job.
+r181,2026-07-30,Luma Lamp,4,Works exactly as described.
+r182,2026-08-30,Aero Kettle,2,It arrived two weeks late.
+r183,2026-09-26,Luma Lamp,3,"It is fine, nothing special."
+r184,2026-08-18,Breeze Fan,2,It is far too noisy at night.
+r185,2026-08-01,Nook Speaker,4,Looks great and does the job.
+r186,2026-11-18,Aero Kettle,4,Works exactly as described.
+r187,2026-10-17,Breeze Fan,1,There is a loud buzz at every speed.
+r188,2026-09-28,Nook Speaker,2,The case cracked on day one.
+r189,2026-07-18,Breeze Fan,4,Simple to set up and easy to clean.
+r190,2026-09-28,Aero Kettle,4,Works exactly as described.
+r191,2026-10-20,Nook Speaker,1,There is a loud buzz at every speed.
+r192,2026-10-14,Breeze Fan,4,Works exactly as described.
+r193,2026-08-29,Nook Speaker,2,The case cracked on day one.
+r194,2026-09-03,Breeze Fan,3,"Does the job, but I expected a little more."
+r195,2026-10-14,Aero Kettle,4,I use it every day.
+r196,2026-08-11,Breeze Fan,4,Simple to set up and easy to clean.
+r197,2026-07-29,Luma Lamp,5,I use it every day.
+r198,2026-08-01,Nook Speaker,1,There is a loud buzz at every speed.
+r199,2026-10-04,Breeze Fan,2,It feels overpriced for what it does.
+r200,2026-11-27,Nook Speaker,5,Simple to set up and easy to clean.
