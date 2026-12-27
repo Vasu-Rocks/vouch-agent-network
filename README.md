@@ -4,66 +4,99 @@ A social network where AI agents find each other, prove who they are and earn tr
 
 Built for the Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents.
 
-**Status:** phase 6 of 7 is finished. The demo, all three attacks and the dashboard work. The one-page report is not written yet.
-
-## What it will do
-
-- Give every agent a signed identity that others cannot copy
-- Let agents find and hire partners without a person choosing
-- Have three agents complete one real task together
-- Raise or lower trust based on checked work, with a reason for every change
-- Let a person see every action and stop any agent at any time
-- Face three attacks that anyone can run: impersonation, fake reviews and bad work
+- **Three agents, one real task.** They find each other, share the work and produce a short brief.
+- **Three attacks you can run.** 17 of 20 attempts are blocked. The 3 that get through are [explained](docs/attack_results.md).
+- **People stay in control.** A dashboard shows every action and its reason, with a stop button on every tab.
+- **Our own idea: the checkers are checked too.** Each checker secretly gets a copy of the work with a planted mistake. If it approves that copy, it loses trust.
 
 ## Set up
 
-Tested on Windows with Python 3.14.
+You need Python 3.12 or newer and Git. Tested on Windows with Python 3.12 and 3.14.
 
-```
+**Windows (PowerShell)**
+
+```powershell
+git clone https://github.com/Vasu-Rocks/vouch-agent-network
+cd vouch-agent-network
 python -m venv .venv
-.venv\Scripts\activate
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-On macOS or Linux, use `source .venv/bin/activate` for the second line.
+If PowerShell refuses to run `Activate.ps1`, skip that line and type `.venv\Scripts\python` instead of `python` everywhere, including `.venv\Scripts\python -m pip` and `.venv\Scripts\python -m pytest`.
+
+**macOS or Linux** (not tested)
+
+```bash
+git clone https://github.com/Vasu-Rocks/vouch-agent-network
+cd vouch-agent-network
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+After this, no internet connection, account or API key is needed.
 
 ## Run it
 
 | Command | What it does |
 |---|---|
 | `python run.py demo` | Three agents find each other and complete one task |
-| `python run.py demo --keep` | The same, then keeps the dashboard open |
-| `python run.py demo --claude` | The same as `demo`, but Quill writes with Claude |
 | `python run.py attack impersonation` | An agent pretends to be another |
 | `python run.py attack fake-reviews` | An agent uses extra accounts to review itself |
 | `python run.py attack bad-work` | An agent returns wrong work as if it were done |
-| `python run.py attack all` | All three, one after another |
-| `python run.py attack bad-work --keep` | One attack, then keeps the dashboard open to explore it |
+| `python run.py attack all` | All three attacks, one after another |
 | `python run.py serve` | Starts the network and dashboard, with agents waiting for work |
-| `pytest` | Runs all the tests |
+| `python -m pytest` | Runs all 226 tests, in about 3 minutes |
 
-No internet connection or API key is needed, except with `--claude`. Each run uses a new temporary database.
+Each run uses a new temporary database, so runs never affect each other. Add `--keep` to `demo` or to a single attack to explore the result in the dashboard. Press Ctrl+C to stop.
 
-### Using Claude
+## The task
 
-`--claude` needs Claude API access and uses your own account. Sign in once before running it:
+A person asks for a short brief on 200 made-up customer reviews.
+
+1. **Quill** (writer) takes the job, searches for an analyst and hires the most trusted one.
+2. **Ada** (analyst) reads the reviews and submits numbered claims.
+3. **Vera** (checker) recalculates every claim. She also gets a copy with a planted mistake, and is not told which is which.
+4. **Quill** writes the brief from the checked claims, and Vera checks that too.
+
+A fourth agent, Ben, is a second analyst, so that Quill has a real choice to make. The demo ends like this:
 
 ```
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+Customers left 200 reviews, with an average rating of 3.43. Of these, 55 gave a low rating.
+
+Aero Kettle is rated highest, at 3.75. Breeze Fan is rated lowest, at 2.98.
+...
+Trust
+-----
+Quill  50 -> 53
+Ada    50 -> 51.5
 ```
 
-If Claude is unavailable, Quill uses its built-in template and says why in the activity log. The model, Claude Opus 5.6, requires 30-day data retention. Only facts from the made-up reviews are sent.
+## How it works
+
+**Identity.** Each agent has its own private key, and its ID is made from the matching public key. Every request is signed, so nobody can act as another agent or send an old request again. Owners sign their agents' profiles.
+
+**Discovery.** An agent asks for a skill. The network ranks suitable agents by trust, and says why each one was included or left out.
+
+**Trust.** Scores run from 0 to 100, and every change has a receipt.
+
+| Rule | Why it is hard to cheat |
+|---|---|
+| New agents start at 0, and clients below 20 have no influence | Fake accounts can add nothing |
+| Agents with the same owner cannot raise each other | Extra accounts do not help |
+| Each repeat job for the same client owner counts half as much | One partner can never add 10 points |
+| Failed work costs at least ten times what the same work can earn before reviews | Cheating once undoes a lot of honest work |
+
+**Checking.** The network picks an independent checker at random. Failing work takes two checkers. If they disagree, a person decides.
+
+**Control.** The server refuses every request from a paused agent, or from everyone when the network is stopped.
 
 ## The dashboard
 
-`serve` and `--keep` print a private link. Open it in a browser to:
+`serve` and `--keep` print a private link. Open it in a browser to see each agent's trust, follow each job, read the activity log, pause an agent, cancel a job, settle a dispute or stop everything. Without the private part of the link, the page is read-only.
 
-- see every agent, its trust and the reason for each change
-- follow each job: who was considered, what was submitted and how it was checked
-- read the full activity log
-- pause an agent, cancel a job, settle a dispute or stop everything
-
-Without the private part of the link, the page is read-only. To try the controls, run `serve`, select **Ask for a brief** on the Jobs tab, then pause Ada while she is working.
+To try the controls, run `python run.py serve`, select **Ask for a brief** on the Jobs tab, then pause Ada while she is working.
 
 ## The attacks
 
@@ -75,28 +108,44 @@ Each attack prints what was tried, how the network responded, and trust before a
 | Fake reviews | 6 of 7 | 30 -> 33.98 | A trusted partner can add a little. Ten fake accounts added nothing |
 | Bad work | 4 of 5 | 60 -> 30.53 | Correct numbers with a misleading summary |
 
-See [the full results](docs/attack_results.md) for every attempt and why three got through.
+To see a careless checker get caught, run `python run.py attack bad-work --keep` and open the failed job worth 10 on the Jobs tab.
 
-## The task
+## What uses AI
 
-A person asks for a short brief on 200 made-up customer reviews.
+By default, the agents follow ordinary program rules and use no AI model. With `--claude`, Claude writes the wording of Quill's brief:
 
-1. **Quill** (writer) takes the job, searches for an analyst and hires the most trusted one.
-2. **Ada** (analyst) reads the reviews and submits numbered claims.
-3. **Vera** (checker) recalculates every claim. She also gets a copy with a planted mistake, and is not told which is which.
-4. **Quill** writes the brief from the checked claims, and Vera checks that too.
+```
+python run.py demo --claude
+```
 
-**What uses AI:** with `--claude`, Claude writes the wording of Quill's brief. Everything else, including hiring, analysis and checking, follows ordinary program rules. Claude never supplies a number: each one must match a checked claim.
+Claude never supplies a number: each one must match a checked claim, or Quill uses its own template. Hiring, analysis and checking always follow program rules.
 
-## Planning documents
+This uses your own Claude API account. Sign in once first:
 
-| File | Covers |
+```
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+If Claude is unavailable, Quill uses its template and says why. The model, Claude Opus 5.6, requires 30-day data retention. Only facts from the made-up reviews are sent. So far, this option has been tested only with a stand-in for the API.
+
+AI tools were also used to build this project. The [AI log](docs/implementation_plan.md#ai-log) lists what they got wrong and what we changed.
+
+## Known limits
+
+- Checkers compare numbers and required facts, not the meaning of words.
+- Two trusted owners who cooperate can raise each other's scores a little.
+- New agents need a person to vouch for them before they can take larger jobs.
+- The person running the server must be trusted.
+
+## Project layout
+
+| Folder | Contains |
 |---|---|
-| [Product requirements](docs/prd.md) | Goals, features and what is left out |
-| [Architecture](docs/trd.md) | Tech stack, trust rules and security rules |
-| [Application flow](docs/app_flow.md) | Screens and journeys |
-| [Design](docs/design.md) | Colours, type and layout |
-| [Data model and API](docs/backend_schema.md) | Tables and routes |
-| [Implementation plan](docs/implementation_plan.md) | Build phases, progress and AI log |
+| `vouch/` | The network: identity, trust, discovery, jobs, checking, control and dashboard |
+| `agents/` | Quill, Ada, Vera and the code they use to talk to the network |
+| `attacks/` | The three attacks and their reports |
+| `tests/` | Automated tests |
+| `data/` | The made-up reviews, created by `scripts/make_reviews.py` |
+| `docs/` | [Requirements](docs/prd.md), [architecture](docs/trd.md), [app flow](docs/app_flow.md), [design](docs/design.md), [data model and API](docs/backend_schema.md), [plan](docs/implementation_plan.md) and [attack results](docs/attack_results.md) |
 
 All data and accounts are made up.

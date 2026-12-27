@@ -15,7 +15,7 @@
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
 | Done | Phases 0 to 6. All 226 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
-| Next | Phase 7, after approval. Also one real `--claude` run once the user has API access |
+| Next | Phase 7: the one-page report, after approval. Also one real `--claude` run once the user has API access |
 | Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/`. Working agents in `agents/`. Attacks in `attacks/`, with results in `docs/attack_results.md`. Demo in `run.py` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
 
@@ -70,7 +70,7 @@
 **Done when:** every journey in `app_flow.md` works in a browser.
 
 ### Phase 7: Submission
-- [ ] Write `README.md` and test it from a fresh install
+- [x] Write `README.md` and test it from a fresh install (Python 3.12 and 3.14 on Windows)
 - [ ] Write the one-page `REPORT.md`, including the AI log, and export it as the proposal PDF
 - [x] Create the public GitHub repository: https://github.com/Vasu-Rocks/vouch-agent-network
 - [ ] User records the demo video and gets a link that opens without signing in
@@ -145,3 +145,4 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 27 Dec | Writing the attack reports | Some explanations were fixed text, so a report could have claimed a defence worked after it broke | Reports now quote the network's own reasons. Tests break defences and confirm that the report admits it |
 | 27 Dec | Building the dashboard | The agents finished a job in about a second, so nobody could have used Pause during a demo | Agents now wait 1.5 seconds between steps while the dashboard is open |
 | 27 Dec | Trying the dashboard in a browser | Cancelling Quill's job left Ada's part running, and she still earned trust for it | Cancelling a job now cancels its unfinished parts too |
+| 27 Dec | Writing the README | It said the tests take one to two minutes, but a clean install took about two and a half | Measured it and corrected the text |
