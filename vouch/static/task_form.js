@@ -1,6 +1,6 @@
 // The New task page: choose files, then choose what to work out from them.
 
-import { $, describeCondition, el } from "./dom.js";
+import { $, describeCondition, el, sizeOf } from "./dom.js";
 
 const MAX_FILES = 5; // These limits match vouch/files.py and vouch/work.py.
 const MAX_QUESTIONS = 30;
@@ -18,6 +18,23 @@ const TESTS = {
 
 let files = []; // As the network described them, with their columns and groups.
 let questions = [];
+let canType = false;
+
+// Typing a task works only while an agent that can plan one is active.
+export function allowTyping(allowed) {
+  if (allowed !== canType) $(allowed ? "task-by-words" : "task-by-choice").checked = true;
+  canType = allowed;
+  $("task-by-words").disabled = !allowed;
+  $("task-no-ai").hidden = allowed;
+  showMode();
+}
+
+function showMode() {
+  const typing = $("task-by-words").checked;
+  $("task-words-box").hidden = !typing;
+  $("task-words").required = typing;
+  $("task-choices").hidden = typing;
+}
 
 export function setUpTaskForm({ send, showProblem }) {
   function complain(text) {
@@ -40,8 +57,11 @@ export function setUpTaskForm({ send, showProblem }) {
     }
   });
 
+  $("task-by-words").addEventListener("change", showMode);
+  $("task-by-choice").addEventListener("change", showMode);
+
   $("task-add").addEventListener("click", () => {
-    questions.push(newQuestion(files[0]));
+    questions.push(newQuestion(tables()[0]));
     showQuestions();
     $("task-questions").lastElementChild.querySelector("select").focus();
   });
@@ -49,13 +69,20 @@ export function setUpTaskForm({ send, showProblem }) {
   $("task-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!files.length) return complain("Add at least one file first.");
-    const asked = questions.flatMap(expand);
+    const typing = $("task-by-words").checked;
+    const instructions = typing ? $("task-words").value.trim() : "";
+    if (typing && instructions.length < 3) return complain("Type your task first.");
+    const document = files.find((file) => file.type === "document");
+    if (!typing && document) {
+      return complain(`${document.name} is a document. Documents need a task typed in your own words.`);
+    }
+    const asked = typing ? [] : questions.flatMap(expand);
     if (asked.length > MAX_QUESTIONS) {
       return complain(`This asks for ${asked.length} numbers. The limit is ${MAX_QUESTIONS}.`);
     }
     $("task-submit").disabled = true;
     const job = await send("/jobs", {
-      skill: "task.lead", title: $("task-title").value.trim(), reason: $("task-reason").value.trim(),
+      skill: typing ? "task.plan" : "task.lead", instructions, title: $("task-title").value.trim(), reason: $("task-reason").value.trim(),
       files: files.map((file) => file.id), questions: asked, value: 15,
     });
     $("task-submit").disabled = false;
@@ -63,6 +90,8 @@ export function setUpTaskForm({ send, showProblem }) {
     files = [];
     questions = [];
     $("task-form").reset();
+    if (canType) $("task-by-words").checked = true;
+    showMode();
     showFiles();
     location.hash = `#jobs/${job.id}`;
   });
@@ -73,18 +102,20 @@ export function setUpTaskForm({ send, showProblem }) {
 
 function showFiles() {
   $("task-file-list").replaceChildren(...files.map((file) => el("li", {},
-    el("div", {}, el("strong", {}, file.name), ` ${file.rows} rows`, el("br"),
+    el("div", {}, el("strong", {}, file.name), ` ${sizeOf(file)}`, el("br"),
       el("small", {}, Object.entries(file.kinds).map(([name, kind]) => `${name} (${kind})`).join(", "))),
     button("Remove", `Remove ${file.name}`, () => {
       files = files.filter((other) => other !== file);
       questions = questions.filter((question) => question.file !== file);
       showFiles();
     }))));
-  $("task-add").disabled = !files.length;
+  $("task-add").disabled = !tables().length;
   showQuestions();
 }
 
 // --- Questions ----------------------------------------------------------------------------
+
+const tables = () => files.filter((file) => file.type === "table");
 
 const columnsOf = (file, kind) => Object.keys(file.kinds).filter((c) => !kind || file.kinds[c] === kind);
 
@@ -129,9 +160,9 @@ function questionBox(question, index) {
   const set = (name) => (value) => { question[name] = value; showQuestions(); };
 
   const fields = [
-    files.length > 1 ? choice("File", `${key}-file`, files.map((f, i) => [String(i), f.name]),
-      String(files.indexOf(file)),
-      (value) => { questions[index] = newQuestion(files[Number(value)]); showQuestions(); }) : null,
+    tables().length > 1 ? choice("File", `${key}-file`, tables().map((f, i) => [String(i), f.name]),
+      String(tables().indexOf(file)),
+      (value) => { questions[index] = newQuestion(tables()[Number(value)]); showQuestions(); }) : null,
     choice("Work out", `${key}-measure`,
       Object.entries(MEASURES).filter(([m]) => m === "count" || numbers.length), question.measure,
       (value) => { question.column ??= numbers[0] ?? null; set("measure")(value); }),

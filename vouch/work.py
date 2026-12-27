@@ -12,6 +12,7 @@ TEXT = "text"
 
 MAX_QUESTIONS = 30
 MAX_CLAIMS = 60  # Enough for a final answer that combines several files.
+MAX_QUOTES = 50
 
 Reason = Annotated[str, Field(min_length=3, max_length=300)]
 Number = Annotated[float, Field(ge=-1e14, le=1e14, strict=True)]
@@ -54,16 +55,30 @@ class Claim(Question):
     value: WholeNumber | Number
 
 
+class Quote(BaseModel):
+    """Words copied exactly from a document."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[str, Field(pattern=r"^q[0-9]{1,3}$")]
+    file: Name
+    quote: Annotated[str, Field(min_length=1, max_length=1000)]
+
+
 class Work(BaseModel):
+    """Text, and the evidence behind it. Without any evidence, only a person can judge it."""
+
     model_config = ConfigDict(extra="forbid")
 
     text: Annotated[str, Field(min_length=1, max_length=10_000)]
-    claims: Annotated[list[Claim], Field(min_length=1, max_length=MAX_CLAIMS)]
+    claims: Annotated[list[Claim], Field(max_length=MAX_CLAIMS)] = []
+    quotes: Annotated[list[Quote], Field(max_length=MAX_QUOTES)] = []
 
     @model_validator(mode="after")
     def _unique_ids(self) -> "Work":
-        if len({claim.id for claim in self.claims}) != len(self.claims):
-            raise ValueError("Claim IDs must be unique")
+        for items in (self.claims, self.quotes):
+            if len({item.id for item in items}) != len(items):
+                raise ValueError("Claim and quote IDs must be unique")
         return self
 
 
@@ -78,6 +93,8 @@ def problem_with(question: dict[str, Any], kinds_by_file: dict[str, dict[str, st
     kinds = kinds_by_file.get(question["file"])
     if kinds is None:
         return f"there is no file called '{question['file']}'"
+    if not kinds:
+        return f"'{question['file']}' is a document, not a table"
     columns = [c["column"] for c in question["where"]]
     if question["column"] is not None:
         columns.append(question["column"])

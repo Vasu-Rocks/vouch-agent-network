@@ -146,8 +146,10 @@ dialog .buttons { justify-content: flex-end; }
 /* New task page */
 #task-form { max-width: 800px; }
 #task-form label { display: block; }
-#task-form input, #task-form label select { display: block; width: 100%; margin-top: 4px; }
+#task-form input:not([type="radio"]), #task-form textarea, #task-form label select { display: block; width: 100%; margin-top: 4px; }
 input { padding: 8px; border: 1px solid var(--muted); border-radius: 6px; background: var(--surface); color: var(--ink); }
+textarea { padding: 8px; border: 1px solid var(--muted); border-radius: 6px; resize: vertical; }
+.modes { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 8px; }
 label.last { margin-top: 24px; }
 fieldset { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
 fieldset > .muted { margin-top: 16px; overflow-wrap: anywhere; }
@@ -157,6 +159,8 @@ fieldset > .muted { margin-top: 16px; overflow-wrap: anywhere; }
 .files { list-style: none; margin: 8px 0 16px; padding: 0; }
 .files li { display: flex; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
 .files li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.typed { white-space: pre-wrap; }
 
 /* Progress and proof */
 .steps { list-style: none; margin: 0; padding: 0; }

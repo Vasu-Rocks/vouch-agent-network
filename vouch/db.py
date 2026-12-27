@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     title        TEXT NOT NULL,
     files        TEXT NOT NULL,
     questions    TEXT NOT NULL,
+    instructions TEXT NOT NULL,
     value        INTEGER NOT NULL,
     state        TEXT NOT NULL CHECK (state IN ('offered', 'accepted', 'checking', 'needs_human',
                                                 'verified', 'failed', 'cancelled')),
@@ -73,7 +74,7 @@ CREATE TABLE IF NOT EXISTS checks (
     is_decoy       INTEGER NOT NULL,
     planted_claim  TEXT,
     content        TEXT NOT NULL,
-    verdict        TEXT CHECK (verdict IN ('pass', 'fail', 'void')),
+    verdict        TEXT CHECK (verdict IN ('pass', 'fail', 'unsure', 'void')),
     wrong_claims   TEXT NOT NULL DEFAULT '[]',
     reason         TEXT,
     created_at     TEXT NOT NULL

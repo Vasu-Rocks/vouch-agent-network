@@ -73,9 +73,11 @@ class LocalNetwork:
             self.http.post(f"/operator{path}", json={"reason": reason, **body}, headers=headers)
         )
 
-    def add(self, kind: type[Agent], name: str, owner: str, trust: float = 0) -> Agent:
+    def add(
+        self, kind: type[Agent], name: str, owner: str, trust: float = 0, **options: Any
+    ) -> Agent:
         """Register an agent with its own made-up owner, and vouch for it."""
-        agent = kind(name, Owner(owner, self.http), self.http)
+        agent = kind(name, Owner(owner, self.http), self.http, **options)
         if trust:
             self.operator(
                 f"/agents/{agent.id}/vouch", f"I tested {name} and trust it to start.", points=trust
@@ -83,9 +85,16 @@ class LocalNetwork:
         return agent
 
     def give_task(
-        self, title: str, files: Sequence[Path], questions: Sequence[dict[str, Any]] = ()
+        self,
+        title: str,
+        files: Sequence[Path],
+        questions: Sequence[dict[str, Any]] = (),
+        instructions: str = "",
     ) -> str:
-        """Add files from outside the network, then ask for work on them."""
+        """Add files from outside the network, then ask for work on them.
+
+        Instructions are a task in the person's own words, which needs an AI model.
+        """
         headers = {"X-Operator-Token": self.token}
         file_ids = []
         for path in files:
@@ -94,18 +103,21 @@ class LocalNetwork:
         job = self.operator(
             "/jobs",
             "I need an answer from these files.",
-            skill="task.lead",
+            skill="task.plan" if instructions else "task.lead",
             title=title,
             files=file_ids,
             questions=list(questions),
+            instructions=instructions,
             value=15,
         )
         return job["id"]
 
-    def give_example_task(self) -> str:
-        task = json.loads((EXAMPLES / "reviews_task.json").read_text(encoding="utf-8"))
-        files = [EXAMPLES / name for name in task["files"]]
-        return self.give_task(task["title"], files, task["questions"])
+    def give_example_task(self, name: str = "reviews_task.json") -> str:
+        task = json.loads((EXAMPLES / name).read_text(encoding="utf-8"))
+        files = [EXAMPLES / file for file in task["files"]]
+        return self.give_task(
+            task["title"], files, task.get("questions", ()), task.get("instructions", "")
+        )
 
     def show_attack(self, report: dict[str, Any]) -> None:
         """Make an attack's result visible in the dashboard."""

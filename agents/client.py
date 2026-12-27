@@ -57,6 +57,14 @@ class Agent:
         }
         self.id: str = result_of(http.post("/agents", json=profile | signatures))["id"]
 
+    def take_job(self, reason: str) -> dict[str, Any] | None:
+        """Accept the next offer, or pick up a job that was interrupted by a pause."""
+        for offer in self.get("/inbox")["offers"]:
+            return self.post(f"/jobs/{offer['id']}/accept", {"reason": reason})
+        jobs = self.get("/jobs")
+        mine = (j for j in jobs if j["worker"]["id"] == self.id and j["state"] == "accepted")
+        return next(mine, None)
+
     def step(self) -> bool:
         """Do the next piece of work. Return False if there is nothing to do."""
         raise NotImplementedError

@@ -14,6 +14,7 @@ MAX_CHARACTERS = 2_000_000
 MAX_ROWS = 20_000
 MAX_COLUMNS = 50
 MAX_NAME = 100
+MAX_GROUPS = 10  # More than this is too many to compare.
 
 # Numbers may use commas for thousands. They are read to 4 decimals, and columns
 # with values beyond a billion (often phone or ID numbers) are treated as text.
@@ -73,6 +74,16 @@ def read_table(name: str, content: str) -> Table:
     if not rows:
         raise BadFile(f"{name} has no rows under its header.")
     return Table(name, {column: _kind(rows, column) for column in header}, rows)
+
+
+def groups_in(kinds: dict[str, str], rows: list[dict[str, str]]) -> dict[str, list[str]]:
+    """Columns that sort rows into a few groups, such as shops, with the groups' names."""
+    groups = {}
+    for column in kinds:
+        names = {row[column] for row in rows if row[column]}
+        if 2 <= len(names) <= MAX_GROUPS and all(len(name) <= 200 for name in names):
+            groups[column] = sorted(names)
+    return groups
 
 
 def _check_header(name: str, header: list[str]) -> None:

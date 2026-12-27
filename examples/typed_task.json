@@ -1,0 +1,8 @@
+{
+  "title": "Unhappy customers",
+  "files": [
+    "reviews.csv",
+    "returns_policy.md"
+  ],
+  "instructions": "Which product are customers least happy with, and what do they complain about? What does our returns policy offer them?"
+}

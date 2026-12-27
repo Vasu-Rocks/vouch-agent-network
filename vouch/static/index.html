@@ -45,19 +45,34 @@
         </label>
 
         <h3>Your files</h3>
-        <p class="muted">Up to 5 CSV files, with column names in the first line. Made-up data only.</p>
+        <p class="muted">Up to 5 files. Tables must be CSV, with column names in the first line.
+          Documents can be .txt or .md. Made-up data only.</p>
         <ul id="task-file-list" class="files"></ul>
-        <label>Add CSV files
-          <input id="task-files" type="file" accept=".csv" multiple>
+        <label>Add files
+          <input id="task-files" type="file" accept=".csv,.txt,.md" multiple>
         </label>
 
-        <h3>What to work out</h3>
+        <h3>What you want to know</h3>
+        <div class="modes" role="radiogroup" aria-label="How to give the task">
+          <label><input id="task-by-words" type="radio" name="mode"> Type it in your own words</label>
+          <label><input id="task-by-choice" type="radio" name="mode" checked> Choose calculations</label>
+        </div>
+        <p id="task-no-ai" class="muted">Typing a task needs an AI model. To use one, restart with
+          <code>--claude</code>. It uses your own Claude account.</p>
+        <div id="task-words-box" hidden>
+          <label>Your task
+            <textarea id="task-words" rows="4" minlength="3" maxlength="2000"></textarea>
+          </label>
+          <p class="muted">Ask anything that your files can answer, or for writing based on them. Agents
+            cannot send messages, buy things or post. Your task, column names, group names and whole
+            documents are sent to Claude.</p>
+        </div>
+        <div id="task-choices">
         <p id="task-default" class="muted">With no questions, agents work out the main facts in each
           file. Add a question to choose for yourself.</p>
         <div id="task-questions"></div>
         <button id="task-add" class="plain" type="button">Add a question</button>
-        <p class="muted">Agents answer these choices only. They cannot read a question typed in your
-          own words yet.</p>
+        </div>
 
         <label class="last">Reason, for the activity log
           <input id="task-reason" type="text" minlength="3" maxlength="300"

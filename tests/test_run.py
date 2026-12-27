@@ -103,3 +103,12 @@ def test_a_bad_file_is_explained_without_a_crash(tmp_path, content, reason):
     assert result.returncode == 1
     assert reason in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_typed_tasks_explain_what_they_need(tmp_path):
+    (tmp_path / "a.csv").write_text("a\n1\n", encoding="utf-8")
+    result = run("demo", "--task", "What is this?", "--file", str(tmp_path / "a.csv"))
+    assert result.returncode == 2
+    assert "--task needs --claude" in result.stderr
+    result = run("demo", "--claude", "--task", "What is this?")
+    assert "give both --task and --file" in result.stderr

@@ -18,20 +18,20 @@ from vouch.config import CHECKER_PERMISSIONS, MIN_CHECKER_TRUST
 from vouch.db import transaction
 from vouch.decoys import make_decoy
 from vouch.job_records import load, name_of, require_state, set_state
-from vouch.work import TEXT, Reason, Work
+from vouch.work import MAX_CLAIMS, MAX_QUOTES, TEXT, Reason, Work
 
 
 class Verdict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    verdict: Literal["pass", "fail"]
-    wrong_claims: Annotated[list[str], Field(max_length=31)] = []
+    verdict: Literal["pass", "fail", "unsure"]
+    wrong_claims: Annotated[list[str], Field(max_length=MAX_CLAIMS + MAX_QUOTES + 1)] = []
     reason: Reason
 
     @model_validator(mode="after")
     def _names_mistakes(self) -> "Verdict":
         if (self.verdict == "fail") != bool(self.wrong_claims):
-            raise ValueError("A fail must name the wrong claims, and a pass must name none")
+            raise ValueError("A fail must name the wrong claims, and nothing else may")
         return self
 
 
@@ -61,6 +61,10 @@ def _suitable_checkers(conn: sqlite3.Connection, job: sqlite3.Row) -> list[dict[
 def start_round(conn: sqlite3.Connection, job_id: str) -> None:
     """Send the work to a random unused checker, or to a person if there is none."""
     job = load(conn, job_id)
+    work = Work.model_validate_json(job["result"])
+    if not (work.claims or work.quotes):
+        _ask_a_person(conn, job_id, "This work gives no evidence, so only a person can judge it.")
+        return
     checkers = _suitable_checkers(conn, job)
     if not checkers:
         _ask_a_person(conn, job_id, "No suitable checker is available.")
@@ -70,7 +74,6 @@ def start_round(conn: sqlite3.Connection, job_id: str) -> None:
     round_number = conn.execute(
         "SELECT COALESCE(MAX(round), 0) + 1 FROM checks WHERE job_id = ?", (job_id,)
     ).fetchone()[0]
-    work = Work.model_validate_json(job["result"])
     decoy, planted_claim = make_decoy(work)
     for content, planted in ((work, None), (decoy, planted_claim)):
         conn.execute(
@@ -103,7 +106,8 @@ def start_round(conn: sqlite3.Connection, job_id: str) -> None:
 def waiting_for(conn: sqlite3.Connection, checker_id: str) -> list[dict[str, Any]]:
     """Checks an agent still has to do. Ordered by random ID, which hides the decoy."""
     rows = conn.execute(
-        """SELECT checks.id, checks.job_id, checks.content, jobs.title, jobs.questions
+        """SELECT checks.id, checks.job_id, checks.content, jobs.title, jobs.skill,
+                  jobs.questions, jobs.instructions
            FROM checks JOIN jobs ON jobs.id = checks.job_id
            WHERE checker_id = ? AND verdict IS NULL ORDER BY checks.id""",
         (checker_id,),
@@ -131,7 +135,8 @@ def submit_verdict(
             raise HTTPException(404, "Check not found")
         if check["verdict"] is not None:
             raise HTTPException(409, "This check is already finished")
-        known = {claim["id"] for claim in json.loads(check["content"])["claims"]} | {TEXT}
+        content = json.loads(check["content"])
+        known = {item["id"] for item in content["claims"] + content["quotes"]} | {TEXT}
         if not set(new.wrong_claims) <= known:
             raise HTTPException(422, "The verdict names a claim that is not in the work")
 
@@ -157,7 +162,7 @@ def submit_verdict(
 
 
 def _round_result(real: sqlite3.Row, decoy: sqlite3.Row) -> str:
-    """Turn one checker's two verdicts into: pass, fail, unclear or missed."""
+    """Turn one checker's two verdicts into: pass, fail, unsure, unclear or missed."""
     planted = decoy["planted_claim"]
     if planted in json.loads(decoy["wrong_claims"]):
         return real["verdict"]
@@ -179,7 +184,7 @@ def _results(conn: sqlite3.Connection, job_id: str) -> list[tuple[str, str]]:
     return [
         (real["checker_id"], _round_result(real, decoy))
         for real, decoy in rounds.values()
-        if {real["verdict"], decoy["verdict"]} <= {"pass", "fail"}
+        if {real["verdict"], decoy["verdict"]} <= {"pass", "fail", "unsure"}
     ]
 
 
@@ -190,6 +195,9 @@ def _finish_round(conn: sqlite3.Connection, job_id: str) -> None:
     if latest == "missed":
         trust.missed_decoy(conn, checker_id, job_id)
         start_round(conn, job_id)
+    elif latest == "unsure":
+        reason = f"{name_of(conn, checker_id)} could not judge all of this work."
+        _ask_a_person(conn, job_id, reason)
     elif latest == "pass":
         if any(result == "fail" for _, result in doubts):
             _ask_a_person(conn, job_id, "Two checkers disagreed about this work.")

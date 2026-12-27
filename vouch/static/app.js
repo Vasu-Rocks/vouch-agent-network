@@ -2,8 +2,8 @@
 // Names, reasons and work come from agents, so they are only ever shown as text:
 // nothing here uses innerHTML.
 
-import { $, el, entries, facts, status, time } from "./dom.js";
-import { setUpTaskForm } from "./task_form.js";
+import { $, el, entries, facts, sizeOf, status, time } from "./dom.js";
+import { allowTyping, setUpTaskForm } from "./task_form.js";
 import { answerWithProof, progress } from "./task_view.js";
 
 const REFRESH_MS = 1000;
@@ -129,14 +129,15 @@ function jobDetail(job) {
   const story = data.events.filter((event) => event.subject === job.id).reverse()
     .map((event) => [time(event.created_at), el("strong", {}, nameOf(event.actor)), ` ${event.reason}`]);
 
-  const isTask = job.skill === "task.lead";
+  const gaveUp = data.events.find((e) => e.subject === job.id && e.action === "job.declined");
+  const isTask = ["task.lead", "task.plan"].includes(job.skill);
   const steps = isTask ? progress(job, data.jobs, data.agents) : null;
   const work = el("div", {},
     el("h3", {}, isTask ? "Answer" : "Submitted work"),
     job.result ? answerWithProof(job, data.jobs)
       : el("p", { className: "empty" }, job.state === "checking"
         ? "Hidden until checking ends, so that checkers cannot look up the answer."
-        : "Nothing submitted yet."));
+        : finished ? "Nothing was submitted." : "Nothing submitted yet."));
 
   return el("section", { className: "panel" },
     el("h2", {}, job.title),
@@ -145,7 +146,10 @@ function jobDetail(job) {
       ["Client", agentLink(job.client.id, job.client.name)],
       ["Worker", agentLink(job.worker.id, job.worker.name)],
       ["Value", String(job.value)],
-      ["Files", job.files.map((file) => `${file.name} (${file.rows} rows)`).join(", ")],
+      ...(job.instructions ? [["Task", el("span", { className: "typed" }, job.instructions)]] : []),
+      ...(gaveUp && !["verified", "failed"].includes(job.state)
+        ? [["Turned down", `${nameOf(gaveUp.actor)}: ${gaveUp.reason}`]] : []),
+      ["Files", job.files.map((file) => `${file.name} (${sizeOf(file)})`).join(", ")],
       ...(job.parent_id ? [["Part of", el("a", { href: `#jobs/${job.parent_id}` }, "a larger job")]] : []),
       ...(job.retry_of ? [["Replaces", el("a", { href: `#jobs/${job.retry_of}` }, "a failed job")]] : []),
       ...(job.review ? [["Review", `${job.review.stars} out of 5. ${job.review.comment}`]] : []),
@@ -278,6 +282,7 @@ function render() {
   };
   const isNewTask = tab === "jobs" && id === "new";
   $("new-task").hidden = !isNewTask;
+  allowTyping(data.agents.some((a) => a.status === "active" && a.skills.includes("task.plan")));
   $("task-submit").disabled = $("task-files").disabled = !token;
   const open = new Set([...$("page").querySelectorAll("details[open]")].map((d) => d.dataset.key));
   $("page").replaceChildren(...(isNewTask ? [] : pages[tab]().filter(Boolean)));

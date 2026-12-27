@@ -9,9 +9,10 @@ from agents.checker import Checker, Recalculator, find_mistakes
 from agents.definitions import default_questions, question
 from agents.local_network import run_agents, run_until_quiet
 from agents.writer import Writer, write_answer
+from vouch.checking import Verdict
 from vouch.decoys import make_decoy
 from vouch.tables import read_table
-from vouch.work import Work
+from vouch.work import MAX_CLAIMS, MAX_QUOTES, Work
 
 
 def table(content, name="t.csv"):
@@ -342,3 +343,8 @@ def test_a_question_without_data_is_said_openly(net, cast):
     task = cast.job(job_id)
     assert task["state"] == "verified"
     assert "no data for: average sales where shop is Hull 7." in task["result"]["text"]
+
+
+def test_a_checker_can_name_every_mistake_in_long_work():
+    wrong = [f"c{n}" for n in range(MAX_CLAIMS)] + [f"q{n}" for n in range(MAX_QUOTES)]
+    Verdict(verdict="fail", wrong_claims=[*wrong, "text"], reason="All of it.")

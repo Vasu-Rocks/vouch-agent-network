@@ -38,6 +38,18 @@ def test_citations_never_change():
     assert decoy.text == f"Sold {decoy.claims[0].value}. [c1]"
 
 
+@pytest.mark.parametrize("quote", ["Return it within 30 days.", "It is free", "Free", "no no no"])
+def test_a_planted_quote_is_always_different(quote):
+    original = Work.model_validate(
+        {"text": f"It says {quote} [q1]", "quotes": [{"id": "q1", "file": "a.md", "quote": quote}]}
+    )
+    for seed in range(100):
+        decoy, planted = make_decoy(original, Random(seed))
+        assert planted == "q1"
+        assert decoy.quotes[0].quote.split() != quote.split()
+        assert decoy.quotes[0].quote in decoy.text
+
+
 def test_shared_numbers_are_avoided():
     """Changing a number used by two claims would give the decoy away."""
     original = work("5 and 5 and 9.", 5, 5, 9)

@@ -23,7 +23,7 @@ A list showing name, owner, skills, trust and status. Selecting one opens its de
 - Button: **Pause** or **Resume**
 
 ### Jobs
-A list showing title, client, worker, value and state. Selecting one opens its detail. **New task** opens a page to add up to 5 CSV files and choose what to work out.
+A list showing title, client, worker, value and state. Selecting one opens its detail. **New task** opens a page to add up to 5 files. Then type a task in your own words, which needs an AI model, or choose calculations.
 
 A task's detail shows:
 - **Progress:** each step from checking the files to checking the answer, with who is doing it.
@@ -32,6 +32,8 @@ A task's detail shows:
 | Label on a statement | Meaning |
 |---|---|
 | Calculated | A checker recalculated it and also caught a planted mistake |
+| Quoted | The exact words are in the document. The proof says whether the wording was judged too |
+| Opinion | Advice or a view that evidence cannot prove |
 | Accepted by a person | No checker confirmed it, but a person accepted the work |
 | Not proven | Nothing has confirmed it |
 | Found wrong | A checker got a different result |

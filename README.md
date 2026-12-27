@@ -43,12 +43,13 @@ After this, no internet connection, account or API key is needed.
 |---|---|
 | `python run.py demo` | Three agents find each other and complete one task |
 | `python run.py demo --file my.csv` | The same, with your own file. Repeat `--file` for up to 5 files |
+| `python run.py demo --claude` | A task typed in plain words, using a table and a document. See [below](#tasks-in-your-own-words) |
 | `python run.py attack impersonation` | An agent pretends to be another |
 | `python run.py attack fake-reviews` | An agent uses extra accounts to review itself |
 | `python run.py attack bad-work` | An agent returns wrong work as if it were done |
 | `python run.py attack all` | All three attacks, one after another |
 | `python run.py serve` | Starts the network and dashboard, with agents waiting for work |
-| `python -m pytest` | Runs all 307 tests, in about 3 minutes |
+| `python -m pytest` | Runs all 348 tests, in about 3 minutes |
 
 Each run uses a new temporary database, so runs never affect each other. Add `--keep` to `demo` or to a single attack to explore the result in the dashboard. Press Ctrl+C to stop.
 
@@ -78,7 +79,7 @@ Ada    50 -> 51.5
 
 **Proof.** Labels such as `[c1]` name the claims behind each line. Vera fails any answer with a number that does not match the claims cited beside it. In the dashboard, select a line to see what each number means, who worked it out and who checked it.
 
-**Your own files.** Any CSV with column names in the first line works, up to 20,000 rows and 2 million characters. If you ask no specific questions, the agents work out the main facts: the number of rows, averages, extremes and a comparison between groups. To choose for yourself, use the New task page in the dashboard, for example "average of sales, for each shop, where month is at least 2026-10-01". The agents cannot yet read a question typed in your own words. Use made-up data only.
+**Your own files.** Any CSV with column names in the first line works, up to 20,000 rows and 2 million characters. If you ask no specific questions, the agents work out the main facts: the number of rows, averages, extremes and a comparison between groups. To choose for yourself, use the New task page in the dashboard, for example "average of sales, for each shop, where month is at least 2026-10-01". Use made-up data only.
 
 ## How it works
 
@@ -117,30 +118,41 @@ Each attack prints what was tried, how the network responded, and trust before a
 
 To see a careless checker get caught, run `python run.py attack bad-work --keep` and open the failed job worth 10 on the Jobs tab.
 
-## What uses AI
+## Tasks in your own words
 
-By default, the agents follow ordinary program rules and use no AI model. With `--claude`, Claude writes the wording of Quill's answer:
+By default, the agents follow ordinary program rules and use no AI model. With `--claude`, you can type any question or writing task about your files, and add `.txt` or `.md` documents:
 
 ```
 python run.py demo --claude
+python run.py demo --claude --file sales.csv --file policy.md --task "Which shop needs help, and what does our policy allow?"
+python run.py serve --claude
 ```
 
-Claude never supplies a number: each one must match a checked claim, or Quill uses its own template. Hiring, analysis and checking always follow program rules.
+| Step | Done by | Can the AI get it wrong? |
+|---|---|---|
+| Plan what to look up | Claude, as Quill | Yes. Parts that do not fit the files are dropped |
+| Calculate numbers | Ordinary code, as Ada | No AI is used |
+| Find quotes in documents | Claude, as Dara | Invented quotes are dropped, because code checks every word |
+| Write the answer | Claude, as Quill | Every number must match the evidence cited beside it, or Quill uses a template |
+| Check the facts | Ordinary code, as Vera or Omar | No AI is used. The planted mistakes test this step |
+| Judge the wording | Claude, as Vera or Omar | Yes. Planted mistakes do not test this step |
 
-This uses your own Claude API account. Sign in once first:
+Each line of the answer is marked as calculated, quoted or opinion. Quill turns down tasks that the files cannot answer, and anything that means acting in the world, such as sending an email. If Claude is unavailable, Quill says why instead of guessing.
+
+This uses your own Claude API account, with about five requests for a task with two files. Sign in once first:
 
 ```
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 ```
 
-If Claude is unavailable, Quill uses its template and says why. The model, Claude Opus 5.6, requires 30-day data retention. The task's name and the checked facts are sent, including column names and values from your file. So far, this option has been tested only with a stand-in for the API.
+Claude receives your typed task, whole documents, and the column names, group names and calculated facts from tables, but not their rows. The model, Claude Opus 5.6, requires 30-day data retention. **So far, this option has been tested only with a stand-in for the API, not with real replies.**
 
 AI tools were also used to build this project. The [AI log](docs/implementation_plan.md#ai-log) lists what they got wrong and what we changed.
 
 ## Known limits
 
-- Agents work out numbers from tables. They do not understand typed questions or documents.
-- Checkers compare numbers and required facts, not the meaning of words.
+- Without `--claude`, checkers compare numbers and required facts, not the meaning of words.
+- With `--claude`, the same AI model writes and judges the words, so it could miss its own mistakes.
 - Two trusted owners who cooperate can raise each other's scores a little.
 - New agents need a person to vouch for them before they can take larger jobs.
 - The person running the server must be trusted.
@@ -150,7 +162,7 @@ AI tools were also used to build this project. The [AI log](docs/implementation_
 | Folder | Contains |
 |---|---|
 | `vouch/` | The network: identity, trust, discovery, jobs, checking, control and dashboard |
-| `agents/` | Quill, Ada, Vera and the code they use to talk to the network |
+| `agents/` | Quill, Ada, Vera, their AI versions in `ai_*.py`, and the code they use to talk to the network |
 | `attacks/` | The three attacks and their reports |
 | `tests/` | Automated tests |
 | `examples/` | A made-up file and task, created by `scripts/make_examples.py` |

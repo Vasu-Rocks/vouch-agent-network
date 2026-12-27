@@ -128,7 +128,7 @@ def test_nothing_reveals_which_copy_is_the_decoy(net, team):
     job_id = team.submitted()
     items = team.checks(team.vera)
     assert [set(item) for item in items] == [
-        {"id", "job_id", "content", "title", "questions"}
+        {"id", "job_id", "content", "title", "questions", "skill", "instructions"}
     ] * 2
     job = team.job(job_id)
     assert job["result"] is None

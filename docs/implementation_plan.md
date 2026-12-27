@@ -14,8 +14,8 @@
 |---|---|
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
-| Done | Phases 0 to 6, and steps 1 and 2 of phase 6b: any CSV from outside, the New task page, progress and proof. All 307 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
-| Next | Phase 6b step 3: free typing with Claude, after approval. It needs the user's API access for a real test. The report comes after phase 6b. Also one real `--claude` run once the user has API access |
+| Done | Phases 0 to 6, and steps 1 to 3 of phase 6b: outside files, the New task page, progress, proof, typed tasks and documents. All 348 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
+| Next | One real `--claude` run once the user has API access. Then phase 6b step 4, after approval, and the report. Also one real `--claude` run once the user has API access |
 | Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/`. Working agents in `agents/`. Attacks in `attacks/`, with results in `docs/attack_results.md`. Demo in `run.py` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
 
@@ -50,7 +50,7 @@
 ### Phase 4: Three working agents
 - [x] Create the made-up review data (`scripts/make_examples.py`)
 - [x] Build Ada, Quill, Vera and the spare agents
-- [x] Choose the optional AI model provider with the user: Claude (`agents/claude_writer.py`)
+- [x] Choose the optional AI model provider with the user: Claude (`agents/ai.py`)
 - [ ] Try one real run with `--claude`
 - [x] Add `python run.py demo` and `python run.py serve`
 - [x] Create a new operator token for each run. It is never stored
@@ -74,7 +74,8 @@ Requested by the user on 27 Dec, before the report. Design: [task_workflow.md](t
 - [x] User approves the workflow
 - [x] Step 1: Outside data (`vouch/files.py`, `vouch/tables.py`)
 - [x] Step 2: Task form (`task_form.js`, `task_view.js`, citations in `agents/definitions.py`)
-- [ ] Step 3: Free typing with Claude
+- [x] Step 3: Free typing with Claude (`agents/ai*.py`, `vouch/documents.py`)
+- [ ] Try step 3 with the real Claude
 - [ ] Step 4: Recheck everything
 
 ### Phase 7: Submission
@@ -126,6 +127,8 @@ Do not publish the resume, keys, tokens, databases or the `1/` folder in the rep
 | Agents work offline by default | The demo cannot fail because of a key or connection |
 | Claude is used only with `--claude` | Nobody spends money by accident |
 | Claude writes words, not numbers | Every number must match a checked claim |
+| Claude picks calculations, and code does them | Numbers stay exact, and a checker can repeat them |
+| No evidence means a person decides | An unproven answer never earns trust by itself |
 | Trust comes from receipts | Every score can be explained |
 | Attacks use the public API | Proves the defences are real |
 
@@ -158,3 +161,5 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 27 Dec | Accepting outside files | Ada and Vera changed text to lower case in different ways, so honest work on accented words could have failed | Both now use the same rule, tested on random tables with accents |
 | 27 Dec | Adding the New task form | It asked "What do you want to know?", although the agents ignore typed questions | Changed the wording to say what the agents really do |
 | 27 Dec | Showing proof | A number was accepted if it matched any claim, even one about something else | Each line must now cite its claims, and Vera checks the numbers against those only |
+| 27 Dec | Letting checkers say "unsure" | The database still refused that verdict, so a check would have crashed | A test found it. Added the verdict to the database rule |
+| 27 Dec | Adding slow AI requests | An agent paused in the middle of a job forgot it after being resumed | Agents now pick up unfinished jobs, with a test |

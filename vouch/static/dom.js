@@ -32,6 +32,8 @@ export function status(key) {
 
 export const time = (text) => new Date(text).toLocaleTimeString([], { hour12: false });
 
+export const sizeOf = (file) => (file.type === "table" ? `${file.rows} rows` : `${file.words} words`);
+
 export function facts(pairs) {
   return el("dl", {}, pairs.flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
 }

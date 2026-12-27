@@ -10,12 +10,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from vouch import events, registry, trust
 from vouch.db import transaction
-from vouch.tables import MAX_CHARACTERS, BadFile, Table, read_table
+from vouch.documents import Document, read_document
+from vouch.tables import MAX_CHARACTERS, BadFile, Table, groups_in, read_table
 
 MAX_FILES_PER_JOB = 5
-MAX_GROUPS = 10
 MAX_FILES_PER_AGENT = 5  # Stops an agent from filling the network with files.
-FILE_NAME = r"^[^\\/:*?<>|\x00-\x1f]+\.[cC][sS][vV]$"
+FILE_NAME = r"^[^\\/:*?<>|\x00-\x1f]+\.(?i:csv|txt|md)$"
 
 
 class NewFile(BaseModel):
@@ -28,7 +28,7 @@ class NewFile(BaseModel):
 def add(conn: sqlite3.Connection, new: NewFile, agent: dict[str, Any] | None) -> dict[str, Any]:
     """Check a file and store it. An agent of None means the human operator."""
     try:
-        table = read_table(new.name, new.content)
+        file = _read(new.name, new.content)
     except BadFile as error:
         raise HTTPException(422, str(error)) from error
 
@@ -50,8 +50,8 @@ def add(conn: sqlite3.Connection, new: NewFile, agent: dict[str, Any] | None) ->
                 new.name,
                 owner,
                 new.content,
-                json.dumps(table.kinds),
-                len(table.rows),
+                json.dumps(file.kinds if isinstance(file, Table) else {}),
+                len(file.rows if isinstance(file, Table) else file.text.split()),
                 events.now_text(),
             ),
         )
@@ -59,22 +59,18 @@ def add(conn: sqlite3.Connection, new: NewFile, agent: dict[str, Any] | None) ->
             conn,
             actor=owner or trust.OPERATOR,
             action="file.added",
-            reason=f"{new.name} was checked and added: {len(table.rows)} rows and "
-            f"{len(table.kinds)} columns.",
+            reason=f"{new.name} was checked and added as a "
+            f"{'table' if isinstance(file, Table) else 'document'}.",
             details={"file_id": file_id},
         )
+    groups = groups_in(file.kinds, file.rows) if isinstance(file, Table) else {}
     # Values from the file go only to whoever added it, to help them ask questions.
-    return {**describe(conn, [file_id])[0], "groups": _groups(table)}
+    return {**describe(conn, [file_id])[0], "groups": groups}
 
 
-def _groups(table: Table) -> dict[str, list[str]]:
-    """Columns that sort rows into a few groups, such as shops, with the groups' names."""
-    groups = {}
-    for column in table.kinds:
-        names = {row[column] for row in table.rows if row[column]}
-        if 2 <= len(names) <= MAX_GROUPS and all(len(name) <= 200 for name in names):
-            groups[column] = sorted(names)
-    return groups
+def _read(name: str, content: str) -> Table | Document:
+    is_table = name.lower().endswith(".csv")
+    return read_table(name, content) if is_table else read_document(name, content)
 
 
 def attach(
@@ -104,15 +100,19 @@ def describe(conn: sqlite3.Connection, file_ids: list[str]) -> list[dict[str, An
         conn.execute("SELECT id, name, kinds, row_count FROM files WHERE id = ?", (i,)).fetchone()
         for i in file_ids
     ]
-    return [
-        {"id": r["id"], "name": r["name"], "rows": r["row_count"], "kinds": json.loads(r["kinds"])}
-        for r in rows
-    ]
+    described = []
+    for row in rows:
+        kinds = json.loads(row["kinds"])
+        size = {"type": "table", "rows": row["row_count"]}
+        if not kinds:  # Every table has at least one column.
+            size = {"type": "document", "words": row["row_count"]}
+        described.append({"id": row["id"], "name": row["name"], **size, "kinds": kinds})
+    return described
 
 
-def read(conn: sqlite3.Connection, file_ids: list[str]) -> list[Table]:
+def read(conn: sqlite3.Connection, file_ids: list[str]) -> list[Table | Document]:
     rows = [
         conn.execute("SELECT name, content FROM files WHERE id = ?", (i,)).fetchone()
         for i in file_ids
     ]
-    return [read_table(row["name"], row["content"]) for row in rows]
+    return [_read(row["name"], row["content"]) for row in rows]

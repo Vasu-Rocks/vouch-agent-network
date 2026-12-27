@@ -11,18 +11,25 @@
 
 Add --keep to a demo or a single attack to open the dashboard afterwards.
 
-Add --claude to let Quill write with Claude. This uses your Claude API account.
+Add --claude to a demo or serve to give tasks in your own words and use documents. This
+uses your Claude API account:
+
+    python run.py demo --claude --file sales.csv --task "Which shop needs help, and why?"
 """
 
 import argparse
 import time
 from pathlib import Path
+from typing import Any
 
+from agents.ai import AI
+from agents.ai_checker import AIChecker
+from agents.ai_lead import AILead
+from agents.ai_reader import Reader
 from agents.analyst import Analyst
 from agents.checker import Checker
-from agents.claude_writer import ClaudeWriter
 from agents.client import Agent, Refused
-from agents.definitions import describe
+from agents.definitions import describe, one_line
 from agents.local_network import LocalNetwork, run_agents, run_until_quiet
 from agents.writer import Writer
 from attacks import bad_work, fake_reviews, impersonation
@@ -37,12 +44,25 @@ ATTACKS = {
 
 
 def add_team(net: LocalNetwork, use_claude: bool) -> list[Agent]:
-    """The three working agents, and Ben, so that Quill has a real choice to make."""
-    return [
-        net.add(ClaudeWriter if use_claude else Writer, "Quill", "Inkwell Studio", trust=50),
+    """The working agents. Ben is there so that Quill has a real choice to make."""
+    analysts = [
         net.add(Analyst, "Ada", "Northwind Labs", trust=50),
-        net.add(Checker, "Vera", "Plumb Line Audits", trust=50),
         net.add(Analyst, "Ben", "Harbour Data", trust=45),
+    ]
+    if not use_claude:
+        return [
+            net.add(Writer, "Quill", "Inkwell Studio", trust=50),
+            *analysts,
+            net.add(Checker, "Vera", "Plumb Line Audits", trust=50),
+        ]
+    # Judging words is less certain than checking numbers, so there is a second checker.
+    ai = AI()
+    return [
+        net.add(AILead, "Quill", "Inkwell Studio", trust=50, ai=ai),
+        *analysts,
+        net.add(Reader, "Dara", "Paper Trail", trust=50, ai=ai),
+        net.add(AIChecker, "Vera", "Plumb Line Audits", trust=50, ai=ai),
+        net.add(AIChecker, "Omar", "Second Look", trust=50, ai=ai),
     ]
 
 
@@ -65,18 +85,28 @@ def show_checks(net: LocalNetwork) -> None:
             print(f"{job['worker']['name']}'s work, {copy}: {check['verdict']}. {check['reason']}")
 
 
-def demo(net: LocalNetwork, use_claude: bool, files: list[Path]) -> list[Agent]:
+def why(net: LocalNetwork, job: dict[str, Any]) -> str:
+    """The last reason given for a job that did not finish."""
+    ends = ("job.declined", "job.needs_human", "job.failed")
+    events = net.log()["events"]
+    return next(
+        (e["reason"] for e in events if e["subject"] == job["id"] and e["action"] in ends), ""
+    )
+
+
+def demo(net: LocalNetwork, use_claude: bool, files: list[Path], task: str) -> list[Agent]:
     team = add_team(net, use_claude)
     before = {agent.name: net.trust(agent) for agent in team}
     last_event = net.log()["events"][0]["id"]
 
     if files:
         try:
-            job_id = net.give_task("What does this data show?", files)
+            title = task[:120] or "What does this data show?"
+            job_id = net.give_task(title, files, instructions=task)
         except Refused as refused:
             raise SystemExit(refused.detail) from refused
     else:
-        job_id = net.give_example_task()
+        job_id = net.give_example_task("typed_task.json" if use_claude else "reviews_task.json")
     run_until_quiet(team)
 
     heading("What happened, and why")
@@ -85,12 +115,15 @@ def demo(net: LocalNetwork, use_claude: bool, files: list[Path]) -> list[Agent]:
     show_checks(net)
     job = net.job(job_id)
     if job["state"] != "verified":
-        raise SystemExit(f"\nThe task was not finished. Its state is '{job['state']}'.")
+        print(f"\nThe task was not finished. Its state is '{job['state']}'.")
+        raise SystemExit(why(net, job))
     heading("The answer")
     print(job["result"]["text"])
     heading("Proof: what each number means")
     for claim in job["result"]["claims"]:
         print(f"{claim['id']:<4} {claim['file']}, {describe(claim)}: {claim['value']}")
+    for quote in job["result"]["quotes"]:
+        print(f"{quote['id']:<4} {quote['file']} says: {one_line(quote['quote'])}")
     heading("Trust")
     for agent in team:
         print(f"{agent.name:<6} {before[agent.name]:g} -> {net.trust(agent):g}")
@@ -145,6 +178,9 @@ def main() -> None:
         default=[],
         help="a CSV file to use instead of the example (repeat for more files)",
     )
+    demo_command.add_argument(
+        "--task", default="", help="what you want to know, in your own words (needs --claude)"
+    )
     serve_command = commands.add_parser("serve", help="start the network and wait for work")
     attack_command = commands.add_parser("attack", help="attack the network and show the result")
     attack_command.add_argument("name", choices=[*ATTACKS, "all"])
@@ -159,7 +195,9 @@ def main() -> None:
             help="seconds between agents' steps while the dashboard is open (default 1.5)",
         )
         command.add_argument(
-            "--claude", action="store_true", help="let Quill write with Claude (uses your account)"
+            "--claude",
+            action="store_true",
+            help="understand typed tasks and documents (uses your Claude account)",
         )
     args = parser.parse_args()
 
@@ -169,10 +207,18 @@ def main() -> None:
         attack(list(ATTACKS) if args.name == "all" else [args.name], args.keep, args.port)
         return
 
+    if args.command == "demo":
+        if args.task and not args.claude:
+            parser.error("--task needs --claude")
+        if args.claude and bool(args.task) != bool(args.file):
+            parser.error("with --claude, give both --task and --file, or neither for the example")
+        if args.task and len(args.task.strip()) < 3:
+            parser.error("--task is too short")
+
     stays_open = args.command == "serve" or args.keep
     with LocalNetwork(args.port if stays_open else 0) as net:
         if args.command == "demo":
-            agents = demo(net, args.claude, args.file)
+            agents = demo(net, args.claude, args.file, args.task.strip())
         else:
             agents = add_team(net, args.claude)
         if stays_open:

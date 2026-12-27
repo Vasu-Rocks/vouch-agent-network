@@ -65,6 +65,33 @@ def write_task() -> None:
     (EXAMPLES / "reviews_task.json").write_text(text, encoding="utf-8", newline="\n")
 
 
+POLICY = """\
+# Returns policy (made up)
+
+Customers can return any item within 30 days of delivery for a full refund.
+
+If an item is faulty, noisy beyond its stated level or damaged on arrival, we collect it \
+for free. For any other reason, the customer pays 4.50 for the collection.
+
+Refunds are sent within 5 working days after the item reaches our warehouse.
+
+We cannot accept returns of personalised items unless they are faulty.
+"""
+
+
+def write_typed_task() -> None:
+    """A task in a person's own words, which needs an AI model."""
+    task = {
+        "title": "Unhappy customers",
+        "files": ["reviews.csv", "returns_policy.md"],
+        "instructions": "Which product are customers least happy with, and what do they "
+        "complain about? What does our returns policy offer them?",
+    }
+    (EXAMPLES / "returns_policy.md").write_text(POLICY, encoding="utf-8", newline="\n")
+    text = json.dumps(task, indent=2) + "\n"
+    (EXAMPLES / "typed_task.json").write_text(text, encoding="utf-8", newline="\n")
+
+
 def write_reviews() -> None:
     random = Random(2026)
     names = list(PRODUCTS)
@@ -89,3 +116,4 @@ def write_reviews() -> None:
 if __name__ == "__main__":
     write_reviews()
     write_task()
+    write_typed_task()

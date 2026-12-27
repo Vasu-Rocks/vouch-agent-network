@@ -56,6 +56,7 @@ def public_view(conn: sqlite3.Connection, job: sqlite3.Row) -> dict[str, Any]:
         "title": job["title"],
         "files": files.describe(conn, json.loads(job["files"])),
         "questions": json.loads(job["questions"]),
+        "instructions": job["instructions"],
         "value": job["value"],
         "state": job["state"],
         "choice": json.loads(job["choice"]),

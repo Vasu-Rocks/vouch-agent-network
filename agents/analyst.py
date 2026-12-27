@@ -76,13 +76,11 @@ class Analyst(Agent):
     permissions = ["data.read", "job.work"]
 
     def step(self) -> bool:
-        offers = self.get("/inbox")["offers"]
-        if not offers:
+        job = self.take_job("I can work with these tables.")
+        if job is None:
             return False
-        job = offers[0]
-        self.post(f"/jobs/{job['id']}/accept", {"reason": "I can work with these tables."})
         tables = self.get(f"/jobs/{job['id']}/data")
-        work = self.do_work(tables, self.get(f"/jobs/{job['id']}")["questions"])
+        work = self.do_work(tables, job["questions"])
         rows = sum(len(table["rows"]) for table in tables)
         reason = f"I measured {rows} rows and made {len(work['claims'])} claims."
         self.post(f"/jobs/{job['id']}/submit", {"work": work, "reason": reason})

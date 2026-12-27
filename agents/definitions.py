@@ -25,7 +25,8 @@ Question = dict[str, Any]
 Table = dict[str, Any]  # name, kinds (column: "number", "date" or "text") and rows
 
 NUMBER = re.compile(r"(?:(?<![\w.])-)?\d+(?:\.\d+)?", re.ASCII)
-CITATION = re.compile(r" \[(c\d{1,3}(?:, c\d{1,3})*)\]$", re.ASCII)
+CITATION = re.compile(r" \[([cq]\d{1,3}(?:, [cq]\d{1,3})*)\]$", re.ASCII)
+OPINION = "[opinion]"  # Ends a line that no evidence can prove.
 
 # Limits on the questions asked when a person adds a file without any.
 MAX_GROUPS = 6
@@ -41,7 +42,7 @@ def question(
 
 def default_questions(tables: Sequence[Table]) -> list[Question]:
     """What to work out when nobody asked anything specific: at most 12 per file."""
-    return [q for table in tables for q in _defaults_for(table)]
+    return [q for table in tables if table["kinds"] for q in _defaults_for(table)]
 
 
 def _defaults_for(table: Table) -> list[Question]:
@@ -103,19 +104,31 @@ def listing(words: Sequence[str], joiner: str = "and") -> str:
     return f"{', '.join(words[:-1])} {joiner} {words[-1]}"
 
 
-def cite(statement: str, claims: Iterable[dict[str, Any]]) -> str:
-    """End a statement with the claims that prove it, such as "The total is 5. [c1, c2]"."""
-    return f"{statement} [{', '.join(claim['id'] for claim in claims)}]"
+def in_words(evidence: dict[str, Any]) -> dict[str, str]:
+    """Each claim and quote as a sentence, by ID."""
+    facts = {c["id"]: f"{c['file']}, {describe(c)}: {c['value']}" for c in evidence["claims"]}
+    return facts | {
+        q["id"]: f"{q['file']} says: {one_line(q['quote'])}" for q in evidence["quotes"]
+    }
+
+
+def cite(statement: str, evidence: Iterable[dict[str, Any]]) -> str:
+    """End a statement with the evidence for it, such as "The total is 5. [c1, q2]"."""
+    return f"{statement} [{', '.join(item['id'] for item in evidence)}]"
 
 
 def problem_with_text(
-    text: str, claims: Sequence[dict[str, Any]], questions: Iterable[Question] = ()
+    work: dict[str, Any], questions: Iterable[Question] = (), instructions: str = ""
 ) -> str | None:
-    """Check that every number in the text matches a claim cited on the same line.
+    """Check that every number in the text matches evidence cited on the same line.
 
-    Numbers inside names, such as a product called "Lamp 3", need no proof.
+    Numbers inside names, such as a product called "Lamp 3", need no proof. Neither do
+    numbers that the person used when typing the task.
     """
-    in_names = set()
+    claims, quotes = work["claims"], work.get("quotes", [])
+    in_names = set(NUMBER.findall(instructions))
+    for quote in quotes:
+        in_names.update(NUMBER.findall(quote["file"]))
     for q in [*claims, *questions]:
         names = [q["file"], q["column"] or ""]
         for condition in q["where"]:
@@ -123,15 +136,17 @@ def problem_with_text(
         for name in names:
             in_names.update(NUMBER.findall(name))
 
-    values = {claim["id"]: str(claim["value"]) for claim in claims}
-    for line in text.splitlines():
+    values = {claim["id"]: {str(claim["value"])} for claim in claims}
+    values |= {quote["id"]: set(NUMBER.findall(quote["quote"])) for quote in quotes}
+    for line in work["text"].splitlines():
         found = CITATION.search(line)
         cited = found[1].split(", ") if found else []
-        for claim_id in cited:
-            if claim_id not in values:
-                return f"the text cites {claim_id}, which does not exist"
-        allowed = in_names | {values[claim_id] for claim_id in cited}
+        allowed = set(in_names)
+        for cited_id in cited:
+            if cited_id not in values:
+                return f"the text cites {cited_id}, which does not exist"
+            allowed |= values[cited_id]
         for number in NUMBER.findall(line[: found.start()] if found else line):
             if number not in allowed:
-                return f"the number {number} in the text does not match a claim cited beside it"
+                return f"the number {number} in the text does not match evidence cited beside it"
     return None

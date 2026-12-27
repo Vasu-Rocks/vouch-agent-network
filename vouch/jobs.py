@@ -23,6 +23,10 @@ from vouch.job_records import FINISHED, load, name_of, require_state, set_state
 from vouch.work import MAX_QUESTIONS, Question, Reason, Work, problem_with
 
 
+MAX_INSTRUCTIONS = 2000
+IN_WORDS = ("task.plan", "document.read")  # Skills that follow typed instructions.
+
+
 class JobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -31,6 +35,8 @@ class JobRequest(BaseModel):
     files: Annotated[list[str], Field(min_length=1, max_length=files.MAX_FILES_PER_JOB)]
     # With no questions, the worker describes the files using agreed defaults.
     questions: Annotated[list[Question], Field(max_length=MAX_QUESTIONS)] = []
+    # What to do, in a person's own words. Only some skills use it.
+    instructions: Annotated[str, Field(max_length=MAX_INSTRUCTIONS)] = ""
     value: Annotated[int, Field(ge=1, le=MAX_JOB_VALUE)]
     reason: Reason
 
@@ -83,6 +89,7 @@ def _create(
     parent: sqlite3.Row | None,
 ) -> sqlite3.Row:
     kinds_by_file = files.attach(conn, new.files, client_id, parent)
+    _check_fits_skill(new, kinds_by_file)
     questions = [question.model_dump() for question in new.questions]
     for number, question in enumerate(questions, start=1):
         problem = problem_with(question, kinds_by_file)
@@ -92,8 +99,9 @@ def _create(
     now = events.now_text()
     conn.execute(
         """INSERT INTO jobs (id, parent_id, retry_of, client_id, worker_id, skill, title,
-                             files, questions, value, state, choice, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'offered', ?, ?, ?)""",
+                             files, questions, instructions, value, state,
+                             choice, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'offered', ?, ?, ?)""",
         (
             job_id,
             getattr(new, "parent_id", None),
@@ -104,6 +112,7 @@ def _create(
             new.title,
             json.dumps(new.files),
             json.dumps(questions),
+            new.instructions.strip(),
             new.value,
             json.dumps(choice),
             now,
@@ -119,6 +128,24 @@ def _create(
         details={"worker_id": worker_id, "value": new.value},
     )
     return load(conn, job_id)
+
+
+def _check_fits_skill(new: JobRequest, kinds_by_file: dict[str, dict[str, str]]) -> None:
+    in_words = new.skill in IN_WORDS
+    if in_words != bool(new.instructions.strip()):
+        raise HTTPException(
+            422,
+            "This skill needs typed instructions"
+            if in_words
+            else "This skill does not read typed instructions",
+        )
+    documents = [name for name, kinds in kinds_by_file.items() if not kinds]
+    if new.skill == "document.read" and len(documents) < len(kinds_by_file):
+        raise HTTPException(422, "Only documents can be read for quotes, not tables")
+    if documents and not in_words:
+        raise HTTPException(
+            422, f"{documents[0]} is a document. Documents need a task typed in words"
+        )
 
 
 # --- Doing the job -----------------------------------------------------------------
@@ -145,10 +172,12 @@ def accept(conn: sqlite3.Connection, worker: dict[str, Any], job_id: str, reason
 
 
 def decline(conn: sqlite3.Connection, worker: dict[str, Any], job_id: str, reason: str) -> None:
-    """Turn down an offer. The network offers the job to the next best agent."""
+    """Turn down an offer, or give up. The network offers the job to the next best agent."""
     with transaction(conn):
         job = _load_own(conn, job_id, worker, "worker")
-        require_state(job, "offered")
+        require_state(job, "offered", "accepted")
+        if conn.execute("SELECT 1 FROM jobs WHERE parent_id = ?", (job_id,)).fetchone():
+            raise HTTPException(409, "Others were already hired for this job")
         events.record(
             conn, actor=worker["id"], action="job.declined", subject=job_id, reason=reason
         )

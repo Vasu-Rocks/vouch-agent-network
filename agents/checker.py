@@ -10,6 +10,7 @@ from typing import Any
 
 from agents.client import Agent
 from agents.definitions import Question, Table, default_questions, describe, problem_with_text
+from vouch.documents import has_quote
 from vouch.tables import to_number
 from vouch.work import TEXT, problem_with, question_key
 
@@ -94,10 +95,16 @@ class Recalculator:
 
 
 def find_mistakes(
-    tables: Sequence[Table], work: dict[str, Any], questions: Sequence[Question] = ()
+    files: Sequence[dict[str, Any]],
+    work: dict[str, Any],
+    questions: Sequence[Question] = (),
+    instructions: str = "",
 ) -> dict[str, str]:
-    """Return {claim ID or "text": what is wrong with it}."""
-    asked = questions or default_questions(tables)
+    """Return {claim ID, quote ID or "text": what is wrong with it}."""
+    tables = [file for file in files if file["kinds"]]
+    documents = {file["name"]: file["text"] for file in files if not file["kinds"]}
+    # A task typed in words has no fixed list of questions to answer.
+    asked = questions or ([] if instructions else default_questions(tables))
     data = Recalculator(tables)
     mistakes = {}
     try:
@@ -121,7 +128,11 @@ def find_mistakes(
     finally:
         data.close()
 
-    problem = problem_with_text(work["text"], work["claims"], asked)
+    for quote in work.get("quotes", []):
+        if not has_quote(documents.get(quote["file"], ""), quote["quote"]):
+            mistakes[quote["id"]] = f"{quote['id']} is not in {quote['file']}"
+
+    problem = problem_with_text(work, asked, instructions)
     if problem:
         mistakes[TEXT] = problem
     if missing:
@@ -139,16 +150,37 @@ class Checker(Agent):
         if not checks:
             return False
         check = checks[0]
-        tables = self.get(f"/jobs/{check['job_id']}/data")
-        mistakes = find_mistakes(tables, check["content"], check["questions"])
-        if mistakes:
-            reason = f"Found {len(mistakes)} wrong: {'; '.join(mistakes.values())}"[:299] + "."
-        else:
-            reason = f"All {len(check['content']['claims'])} claims match the data."
-        verdict = {
-            "verdict": "fail" if mistakes else "pass",
-            "wrong_claims": list(mistakes),
-            "reason": reason,
-        }
-        self.post(f"/checks/{check['id']}", verdict)
+        verdict, wrong, reason = self.examine(check, self.get(f"/jobs/{check['job_id']}/data"))
+        # The network accepts reasons of up to 300 characters.
+        short = reason if len(reason) <= 300 else f"{reason[:297]}..."
+        body = {"verdict": verdict, "wrong_claims": wrong, "reason": short}
+        self.post(f"/checks/{check['id']}", body)
         return True
+
+    def examine(
+        self, check: dict[str, Any], files: Sequence[dict[str, Any]]
+    ) -> tuple[str, list[str], str]:
+        """Return the verdict, the IDs of anything wrong, and the reason."""
+        work = check["content"]
+        mistakes = find_mistakes(files, work, check["questions"], check["instructions"])
+        if mistakes:
+            listed = "; ".join(mistakes.values())
+            return "fail", list(mistakes), f"Found {len(mistakes)} wrong: {listed}."
+
+        found = []
+        if work["claims"]:
+            found.append(f"All {len(work['claims'])} claims match the data.")
+        if work["quotes"]:
+            found.append(f"All {len(work['quotes'])} quotes are in the documents.")
+        problem, note = self.judge_wording(check)
+        if problem is None:
+            return "unsure", [], " ".join([*found, note])
+        if problem:
+            return "fail", [TEXT], f"The wording is wrong: {note}"
+        return "pass", [], " ".join([*found, note]).strip()
+
+    def judge_wording(self, check: dict[str, Any]) -> tuple[bool | None, str]:
+        """Is there a problem with what the words say? None means this checker cannot tell."""
+        if check["instructions"]:
+            return None, "Judging whether they answer the task needs a person or an AI model."
+        return False, ""

@@ -20,11 +20,14 @@ Packages are installed in a `.venv` inside the project.
 ## AI model
 
 - Agents work **offline by default** using ordinary code, so judges need no API key.
-- With `--claude`, Quill asks Claude (`claude-opus-5-6`) to write the answer's wording. This uses the user's own Claude API account.
-- Claude receives only the checked facts, never the whole file. Facts can include column names and values from it. It chooses words, not numbers.
-- Quill proofreads the reply. If it contains an unsupported number, or Claude is unavailable, Quill uses its own template and says why in the activity log.
-- The network does not rely on that proofreading. Vera still checks every number, and a test proves an invented one is rejected.
-- Quill's hiring and Ada's and Vera's work use ordinary code. The README and report must say so.
+- With `--claude`, a person can type a task and add documents. This uses their own Claude API account and the model `claude-opus-5-6`.
+- Claude plans the task, finds quotes, writes the answer and judges wording. Ordinary code does every calculation, confirms every quote and matches every number to its evidence.
+- Replies must follow a fixed format, which is checked again on arrival. Claude is given no tools, so it cannot act on anything.
+- Table rows are never sent. Column names, group names, calculated facts, whole documents and the typed task are.
+- Files may contain hidden instructions. Every request tells Claude not to follow them, and code checks limit the harm if it does.
+- If Claude is unavailable, Quill turns a typed task down and says why. If only the writing fails, Quill uses a template.
+- A checker that cannot judge the wording says "unsure", and a person decides.
+- Agents without AI never need a key. The README and report must say what uses AI.
 
 ## Architecture
 
@@ -64,6 +67,7 @@ Competition/
     decoys.py            planted mistakes
     work.py              format of questions and submitted work
     tables.py            reads CSV files and refuses broken ones
+    documents.py         reads text files and finds quotes
     files.py             stores files and decides who may use them
     job_records.py       reading job rows and hiding work during checks
     control.py           pause, resume and stop
@@ -79,7 +83,10 @@ Competition/
     analyst.py           Ada: calculates in Python
     checker.py           Vera: recalculates in SQL
     writer.py            Quill: hires and writes
-    claude_writer.py     Quill with Claude choosing the words
+    ai.py                sends requests to Claude and explains failures
+    ai_lead.py           Quill with AI: plans typed tasks and writes answers
+    ai_reader.py         Dara: finds quotes in documents
+    ai_checker.py        Vera and Omar with AI: also judge wording
     local_network.py     starts a private server and runs the agents
   scripts/
     make_examples.py     creates the example file and task
@@ -154,12 +161,13 @@ Scores run from **0 to 100**. New agents start at **0**.
 | Checker found the planted mistake? | Verdict on the real work | Outcome |
 |---|---|---|
 | Yes | Pass | Verified |
+| Yes | Unsure | A person decides |
 | Yes | Fail | A second checker is asked. If both agree, the work failed. If not, a person decides |
 | No | Says the real number is the wrong one | Unclear. A second checker is asked |
 | No | Anything else | Checker loses trust, its verdict is dropped, and another checker is chosen |
 
 6. "Unclear" exists because a random planted number can be the true answer when the real work is wrong. If the second checker verifies the work, the first one guessed badly and loses trust. If the second also fails it, the first is not punished. Two unclear results go to a person.
-7. If no suitable checker is available, a person decides.
+7. If no suitable checker is available, or the work gives no evidence, a person decides.
 8. If a checker is paused, its unfinished checks go to another checker.
 
 ## Human control rules
@@ -179,9 +187,11 @@ Scores run from **0 to 100**. New agents start at **0**.
 - Fake accounts gain nothing, but they are not punished, and their jobs use up checkers' time.
 - A checker that wrongly fails good work forces a second opinion or a human decision, but is not always punished.
 - Offers and checks do not expire. A client can cancel before work is submitted, and the operator can cancel or decide at any time.
-- Checks cover numbers and required facts, not other words. An answer with correct numbers that calls the best product "lowest" would pass.
+- Without AI, checks cover numbers and required facts, not other words. An answer with correct numbers that calls the best product "lowest" would pass.
 - The analyst and checker share the same definitions and the same reading of files, so a mistake there would fool both.
-- Typed questions and documents are not understood. Tasks without questions get a standard set of facts.
+- Typed tasks need Claude. Without it, tasks without questions get a standard set of facts.
+- The same model writes and judges the words, so it could miss its own mistakes. Decoys test facts and quotes, not that judgement.
+- An agent can give up a job it accepted, without losing trust, if it has not hired anyone.
 - The most trusted analyst gets every part of a task, so work is not shared evenly.
 - File names, column names, questions and results are public. File contents are not.
 - Checkers do not gain trust for good checks. They can only lose it.

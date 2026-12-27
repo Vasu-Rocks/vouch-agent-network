@@ -1,18 +1,24 @@
-"""Writers such as Quill: lead a task, hire an analyst for each file and write the answer."""
+"""Writers such as Quill: lead a task, hire an agent for each file and write the answer."""
 
 from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from agents.client import Agent
 from agents.definitions import Question, cite, describe, listing, one_line
 from vouch.work import question_key
 
-ANALYSIS_VALUE = 10
+PART_VALUE = 10
 MAX_ATTEMPTS = 3
 
 
-def write_answer(claims: list[dict[str, Any]], questions: list[Question]) -> str:
-    """Write a short answer. Each line ends with the claims that prove it."""
+def write_answer(
+    claims: list[dict[str, Any]],
+    questions: list[Question],
+    quotes: Sequence[dict[str, Any]] = (),
+) -> str:
+    """Write a short answer. Each line ends with the evidence for it."""
     paragraphs = []
     for file in dict.fromkeys(claim["file"] for claim in claims):
         # Claims that differ only in their last condition can be compared.
@@ -31,6 +37,14 @@ def write_answer(claims: list[dict[str, Any]], questions: list[Question]) -> str
                     cite(f"The {describe(claim)} is {claim['value']}.", [claim]) for claim in group
                 ]
         paragraphs.append(f"From {file}:\n" + "\n".join(sentences))
+
+    for file in dict.fromkeys(quote["file"] for quote in quotes):
+        found = [
+            cite(f"It says: \u201c{one_line(quote['quote'])}\u201d", [quote])
+            for quote in quotes
+            if quote["file"] == file
+        ]
+        paragraphs.append(f"From {file}:\n" + "\n".join(found))
 
     answered = {question_key(claim) for claim in claims}
     unanswered = [describe(q) for q in questions if question_key(q) not in answered]
@@ -57,6 +71,16 @@ def _compare(group: list[dict[str, Any]]) -> str:
     return f"{start} highest for {names(high)} ({high}) and lowest for {names(low)} ({low})."
 
 
+@dataclass
+class Part:
+    """What one other agent is asked to do, always with a single file."""
+
+    file: dict[str, Any]
+    skill: str = "table.analyze"
+    questions: list[Question] = field(default_factory=list)
+    instructions: str = ""
+
+
 class Writer(Agent):
     description = "Leads a task and turns checked facts into a short answer."
     skills = ["task.lead"]
@@ -77,18 +101,27 @@ class Writer(Agent):
         mine = [j for j in jobs if j["worker"]["id"] == self.id and j["state"] == "accepted"]
         return any(self._continue(job, jobs) for job in mine)
 
-    def compose(self, job: dict[str, Any], claims: list[dict[str, Any]]) -> tuple[str, str]:
-        """Return the answer's text, and a sentence on how it was written."""
-        text = write_answer(claims, job["questions"])
-        return text, f"I wrote the answer from {len(claims)} checked claims."
+    def plan(self, job: dict[str, Any]) -> list[Part] | None:
+        """Split the job into parts, or return None after giving the job up."""
+        questions = job["questions"]
+        asked = {q["file"] for q in questions}
+        return [
+            Part(file, questions=[q for q in questions if q["file"] == file["name"]])
+            for file in job["files"]
+            if not asked or file["name"] in asked
+        ]
 
-    def _find_analyst(self) -> dict[str, Any] | None:
-        path = f"/discover?skill=table.analyze&value={ANALYSIS_VALUE}"
-        candidates = self.get(path)["candidates"]
+    def compose(self, job: dict[str, Any], evidence: dict[str, Any]) -> tuple[str, str]:
+        """Return the answer's text, and a sentence on how it was written."""
+        text = write_answer(evidence["claims"], job["questions"], evidence["quotes"])
+        return text, f"I wrote the answer from {len(evidence['claims'])} checked claims."
+
+    def _find(self, skill: str) -> dict[str, Any] | None:
+        candidates = self.get(f"/discover?skill={skill}&value={PART_VALUE}")["candidates"]
         return candidates[0] if candidates else None
 
     def _answer(self, offer: dict[str, Any]) -> None:
-        if self._find_analyst() is None:
+        if self._find("table.analyze") is None:
             reason = "I cannot do this because no suitable analyst is available."
             self.post(f"/jobs/{offer['id']}/decline", {"reason": reason})
         else:
@@ -97,63 +130,73 @@ class Writer(Agent):
 
     def _continue(self, job: dict[str, Any], jobs: list[dict[str, Any]]) -> bool:
         """Move one accepted job forward by one action. `jobs` is newest first."""
-        asked = {q["file"] for q in job["questions"]}
-        needed = [f for f in job["files"] if not asked or f["name"] in asked]
-        parts = [j for j in jobs if j["parent_id"] == job["id"]]
+        parts = self.plan(job)
+        if parts is None:
+            return True
+        hired = [j for j in jobs if j["parent_id"] == job["id"]]
         done = []
-        for file in needed:
-            attempts = [j for j in parts if j["files"][0]["id"] == file["id"]]
+        for part in parts:
+            attempts = [j for j in hired if j["files"][0]["id"] == part.file["id"]]
             latest = attempts[0] if attempts else None
             if latest is None or latest["state"] in ("failed", "cancelled"):
-                if self._hire(job, file, latest, len(attempts)):
+                if self._hire(job, part, latest, len(attempts)):
                     return True
             elif latest["state"] == "verified":
                 done.append(latest)
-        if len(done) < len(needed):
+        if len(done) < len(parts):
             return False  # Someone else is working on it.
 
         for part in done:
             if part["review"] is None:
                 name = part["worker"]["name"]
-                review = {"stars": 5, "comment": f"{name}'s claims were checked and easy to use."}
+                review = {"stars": 5, "comment": f"{name}'s work was checked and easy to use."}
                 self.post(f"/jobs/{part['id']}/review", review)
-        found = [claim for part in done for claim in part["result"]["claims"]]
-        claims = [{**claim, "id": f"c{n}"} for n, claim in enumerate(found, start=1)]
-        text, reason = self.compose(job, claims)
-        work = {"text": text, "claims": claims}
+        evidence = {
+            kind: [
+                {**item, "id": f"{kind[0]}{number}"}
+                for number, item in enumerate(
+                    (item for part in done for item in part["result"][kind]), start=1
+                )
+            ]
+            for kind in ("claims", "quotes")
+        }
+        text, reason = self.compose(job, evidence)
+        work = {"text": text, **evidence}
         self.post(f"/jobs/{job['id']}/submit", {"work": work, "reason": reason})
         return True
 
     def _hire(
         self,
         job: dict[str, Any],
-        file: dict[str, Any],
+        part: Part,
         previous: dict[str, Any] | None,
         attempts: int,
     ) -> bool:
-        part = (job["id"], file["id"])
-        if part in self.stuck:
+        key = (job["id"], part.file["id"])
+        if key in self.stuck:
             return False
-        analyst = self._find_analyst() if attempts < MAX_ATTEMPTS else None
-        if analyst is None:
-            self.stuck.add(part)
+        worker = self._find(part.skill) if attempts < MAX_ATTEMPTS else None
+        if worker is None:
+            self.stuck.add(key)
             return False
+        name = part.file["name"]
         request = {
-            "worker_id": analyst["id"],
-            "skill": "table.analyze",
-            "title": f"Facts from {file['name']}"[:120],
-            "files": [file["id"]],
-            "questions": [q for q in job["questions"] if q["file"] == file["name"]],
-            "value": ANALYSIS_VALUE,
+            "worker_id": worker["id"],
+            "skill": part.skill,
+            "title": f"Facts from {name}"[:120],
+            "files": [part.file["id"]],
+            "questions": part.questions,
+            "instructions": part.instructions,
+            "value": PART_VALUE,
             "parent_id": job["id"],
-            "reason": f"I need facts from {file['name']}. {analyst['name']} has the most trust "
-            f"({analyst['trust']:g}) of the suitable analysts.",
+            "reason": f"I need facts from {name}. {worker['name']} has the most trust "
+            f"({worker['trust']:g}) of the suitable agents.",
         }
         if previous and previous["state"] == "failed":
             request["retry_of"] = previous["id"]
             request["reason"] = (
-                f"{previous['worker']['name']}'s work failed its check. {analyst['name']} "
-                f"is now the most trusted suitable analyst ({analyst['trust']:g})."
+                f"{previous['worker']['name']}'s work failed its check. {worker['name']} "
+                f"is now the most trusted suitable agent ({worker['trust']:g})."
             )
         self.post("/jobs", request)
         return True
