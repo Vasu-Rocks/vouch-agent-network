@@ -1,7 +1,7 @@
 """Records what an attack tried and what really happened."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from agents.client import Agent, Refused
@@ -50,6 +50,15 @@ class Report:
     @property
     def got_through(self) -> list[Step]:
         return [step for step in self.steps if not step.blocked]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "goal": self.goal,
+            "steps": [asdict(step) for step in self.steps],
+            "before": self.before,
+            "after": self.after,
+        }
 
     def show(self) -> None:
         title = f"ATTACK: {self.name}"

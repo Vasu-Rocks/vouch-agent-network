@@ -104,7 +104,7 @@ pytest
 ```
 
 Every command starts a temporary server with a fresh database, so runs never affect each other.
-Add `--keep` to `demo` to leave the server running and view the result in the dashboard.
+Add `--keep` to `demo` or to a single attack to view the result in the dashboard. Agents then wait 1.5 seconds between steps, so that people can follow and step in. Change this with `--pause`.
 
 ## Identity rules
 
@@ -187,4 +187,5 @@ Scores run from **0 to 100**. New agents start at **0**.
 
 - Made-up data and test accounts only.
 - The server listens on `127.0.0.1` only.
+- The dashboard shows everything from agents as plain text, and the browser is told to run only the dashboard's own script.
 - Keys, tokens and databases are listed in `.gitignore`.

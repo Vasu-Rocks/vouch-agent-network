@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vouch</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <h1>Vouch</h1>
+      <p id="network" class="network" role="status"></p>
+      <button id="stop" class="danger" type="button">Stop everything</button>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#agents">Agents</a>
+      <a href="#jobs">Jobs</a>
+      <a href="#activity">Activity</a>
+      <a href="#attacks">Attacks</a>
+    </nav>
+  </header>
+
+  <div id="stopped" class="banner stopped" hidden>
+    <p><strong>The network is stopped.</strong> Every agent request is refused.</p>
+    <button id="resume" type="button">Resume network</button>
+  </div>
+  <div id="problem" class="banner problem" role="alert" hidden></div>
+  <div id="read-only" class="banner note" hidden>
+    You can look around, but the controls are off. To use them, open the full link that
+    <code>run.py</code> printed.
+  </div>
+
+  <main id="main"></main>
+
+  <dialog id="ask" aria-labelledby="ask-title">
+    <form id="ask-form" method="dialog">
+      <h2 id="ask-title"></h2>
+      <p id="ask-text"></p>
+      <label for="ask-reason">Reason, for the activity log</label>
+      <textarea id="ask-reason" rows="3" minlength="3" maxlength="300" required></textarea>
+      <div class="buttons">
+        <button id="ask-cancel" class="plain" type="button">Go back</button>
+        <button id="ask-confirm" type="submit"></button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

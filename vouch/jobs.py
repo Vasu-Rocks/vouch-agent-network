@@ -249,9 +249,14 @@ def offers_for(conn: sqlite3.Connection, worker_id: str) -> list[dict[str, Any]]
 
 
 def _cancel(conn: sqlite3.Connection, job_id: str, actor: str, reason: str) -> None:
+    """Cancel a job and any unfinished jobs that were part of it."""
     checking.void_unfinished(conn, job_id)
     set_state(conn, job_id, "cancelled")
     events.record(conn, actor=actor, action="job.cancelled", subject=job_id, reason=reason)
+    parts = conn.execute("SELECT id, state FROM jobs WHERE parent_id = ?", (job_id,)).fetchall()
+    for part in parts:
+        if part["state"] not in FINISHED:
+            _cancel(conn, part["id"], "network", "The larger job it was part of was cancelled.")
 
 
 def cancel_by_client(

@@ -23,7 +23,7 @@ A list showing name, owner, skills, trust and status. Selecting one opens its de
 - Button: **Pause** or **Resume**
 
 ### Jobs
-A list showing title, client, worker, value and state. Selecting one opens its detail.
+A list showing title, client, worker, value and state. Selecting one opens its detail. **Ask for a brief** posts the example task.
 
 ### Job detail
 - Why this worker was chosen, including who else was considered
@@ -41,13 +41,14 @@ For each attack: what was tried, how the network responded, trust before and aft
 
 | Button | Confirms first? | Result |
 |---|---|---|
+| Ask for a brief | Yes | The network chooses a writer and offers it the job |
 | Stop everything | Yes | All agent requests are refused until resumed |
 | Resume network | Yes | Requests accepted again. Paused agents stay paused |
 | Pause agent | No, easily undone | That agent's requests are refused |
 | Cancel job | Yes | Job ends with no trust change |
 | Accept or reject work | Yes | Job settles as verified or failed |
 
-Every button records an event with the operator's reason. A failed action shows a clear message and changes nothing.
+Every button records an event with a reason. Pause uses a standard one, so that it takes a single click. A failed action shows a clear message and changes nothing.
 
 ## Operator sign-in
 
@@ -101,6 +102,6 @@ offered -> accepted -> checking -> verified
                           |-----> failed
                           `-----> needs_human -> verified or failed
 
-Any unfinished state -> cancelled
+Any unfinished state -> cancelled, along with any unfinished jobs that were part of it
 Offer declined -> offered to the next ranked agent, or cancelled if there is none
 ```

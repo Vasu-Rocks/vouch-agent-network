@@ -44,7 +44,7 @@ def test_serve_keeps_agents_working(tmp_path):
         probe.bind(("127.0.0.1", 0))
         port = str(probe.getsockname()[1])
     process = subprocess.Popen(
-        [sys.executable, "-u", "run.py", "serve", "--port", port],
+        [sys.executable, "-u", "run.py", "serve", "--port", port, "--pause", "0"],
         cwd=ROOT,
         stdout=subprocess.PIPE,
         text=True,
@@ -52,7 +52,7 @@ def test_serve_keeps_agents_working(tmp_path):
     )
     try:
         lines = [process.stdout.readline() for _ in range(4)]
-        token = re.search(r"private\): (\S+)", "".join(lines)).group(1)
+        token = re.search(r"/#token=(\S+)", "".join(lines)).group(1)
         with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10) as http:
             job = http.post(
                 "/operator/jobs",

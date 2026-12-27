@@ -7,12 +7,24 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Query
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from vouch import agent_api, db, events, operator_api, registry, trust
 from vouch.deps import Conn, require_running
 from vouch.job_records import load, public_view
 
 DATA_DIR = Path(__file__).parent.parent / "data"
+STATIC_DIR = Path(__file__).parent / "static"
+
+# The dashboard may only run its own script, even if unsafe text got into the page.
+DASHBOARD_HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
+    "connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'; "
+    "frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
 
 
 def create_app(
@@ -29,6 +41,18 @@ def create_app(
     app.state.operator_token = operator_token
     app.state.data_dir = data_dir
     app.state.clock = clock
+    app.state.attack_reports = []
+
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def dashboard() -> FileResponse:
+        return FileResponse(STATIC_DIR / "index.html", headers=DASHBOARD_HEADERS)
+
+    @app.get("/attacks")
+    def list_attacks() -> list[dict[str, Any]]:
+        """Results of attacks that `run.py attack` ran on this network."""
+        return app.state.attack_reports
 
     @app.post("/owners", status_code=201, dependencies=[Depends(require_running)])
     def register_owner(new: registry.NewOwner, conn: Conn) -> dict[str, Any]:

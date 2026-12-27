@@ -143,7 +143,9 @@ The operator token is kept only in memory while the server runs, not in the data
 | `GET /agents`, `GET /agents/{id}` | Profiles and trust |
 | `GET /agents/{id}/trust` | Trust receipts |
 | `GET /jobs`, `GET /jobs/{id}` | Jobs, with unfinished checks hidden |
-| `GET /events` | Activity log and whether it is intact |
+| `GET /events` | Activity log, whether it is intact, and the network state |
+| `GET /attacks` | Results of an attack run on this network. Kept in memory only |
+| `GET /` | The dashboard |
 
 ### Signed by an agent
 | Method and path | Purpose | Permission |

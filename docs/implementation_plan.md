@@ -14,8 +14,8 @@
 |---|---|
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
-| Done | Phases 0 to 5. All 218 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
-| Next | Phase 6, after approval. Also one real `--claude` run once the user has API access |
+| Done | Phases 0 to 6. All 226 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
+| Next | Phase 7, after approval. Also one real `--claude` run once the user has API access |
 | Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/`. Working agents in `agents/`. Attacks in `attacks/`, with results in `docs/attack_results.md`. Demo in `run.py` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
 
@@ -65,7 +65,7 @@
 **Done when:** each attack runs separately and reports what was tried, the response and trust before and after.
 
 ### Phase 6: Dashboard
-- [ ] Build the four tabs and all controls
+- [x] Build the four tabs and all controls (`vouch/static/`)
 
 **Done when:** every journey in `app_flow.md` works in a browser.
 
@@ -143,3 +143,5 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 27 Dec | Adding Claude to Quill | A broken Claude sign-in would have crashed the demo, because the package failed before the error handling began | Moved that step inside the error handling and added a test |
 | 27 Dec | Writing the checking tests | One test failed about once in 90 runs, because a random planted number was sometimes the true answer | Traced the cause, confirmed the rate, and fixed both planted numbers in that test. The network itself had acted correctly |
 | 27 Dec | Writing the attack reports | Some explanations were fixed text, so a report could have claimed a defence worked after it broke | Reports now quote the network's own reasons. Tests break defences and confirm that the report admits it |
+| 27 Dec | Building the dashboard | The agents finished a job in about a second, so nobody could have used Pause during a demo | Agents now wait 1.5 seconds between steps while the dashboard is open |
+| 27 Dec | Trying the dashboard in a browser | Cancelling Quill's job left Ada's part running, and she still earned trust for it | Cancelling a job now cancels its unfinished parts too |

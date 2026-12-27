@@ -2,12 +2,14 @@
 
     python run.py demo           three agents complete one task
     python run.py demo --keep    the same, then keep the server open
-    python run.py serve          start the network with agents waiting for work
+    python run.py serve          start the network and its dashboard
 
     python run.py attack impersonation
     python run.py attack fake-reviews
     python run.py attack bad-work
     python run.py attack all
+
+Add --keep to a demo or a single attack to open the dashboard afterwards.
 
 Add --claude to let Quill write with Claude. This uses your Claude API account.
 """
@@ -85,15 +87,18 @@ def demo(net: LocalNetwork, use_claude: bool) -> list[Agent]:
     return team
 
 
-def attack(names: list[str]) -> None:
+def attack(names: list[str], keep: bool, port: int) -> None:
     """Run each attack on its own new network, so they cannot affect each other."""
     reports: list[Report] = []
     for name in names:
-        with LocalNetwork() as net:
+        with LocalNetwork(port if keep else 0) as net:
             report = ATTACKS[name](net)
-            intact = net.log()["intact"]
-        report.show()
-        print(f"Activity log intact: {'yes' if intact else 'NO'}")
+            report.show()
+            print(f"Activity log intact: {'yes' if net.log()['intact'] else 'NO'}")
+            if keep:
+                net.show_attack(report.as_dict())
+                print("\nThe attack is over and its agents have stopped, so new jobs will wait.")
+                keep_running(net, [], pause=0)
         reports.append(report)
 
     heading("What got through")
@@ -104,13 +109,14 @@ def attack(names: list[str]) -> None:
         print("Nothing.")
 
 
-def keep_running(net: LocalNetwork, agents: list[Agent]) -> None:
-    print(f"\nRunning at {net.url}. The API guide is at {net.url}/docs")
-    print(f"Operator token (keep it private): {net.token}")
+def keep_running(net: LocalNetwork, agents: list[Agent], pause: float) -> None:
+    print("\nDashboard, with controls (keep this link private):")
+    print(f"    {net.url}/#token={net.token}")
+    print(f"API guide: {net.url}/docs")
     print("Press Ctrl+C to stop. The database is temporary and will be deleted.")
     try:
         while True:
-            if not run_agents(agents):
+            if not run_agents(agents, pause):
                 time.sleep(0.5)
     except KeyboardInterrupt:
         print("Stopped.")
@@ -120,19 +126,29 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="A network where AI agents earn trust.")
     commands = parser.add_subparsers(dest="command", required=True)
     demo_command = commands.add_parser("demo", help="three agents complete one task")
-    demo_command.add_argument("--keep", action="store_true", help="keep the server open after")
+    demo_command.add_argument("--keep", action="store_true", help="open the dashboard after")
     serve_command = commands.add_parser("serve", help="start the network and wait for work")
     attack_command = commands.add_parser("attack", help="attack the network and show the result")
     attack_command.add_argument("name", choices=[*ATTACKS, "all"])
-    for command in (demo_command, serve_command):
+    attack_command.add_argument("--keep", action="store_true", help="open the dashboard after")
+    for command in (demo_command, serve_command, attack_command):
         command.add_argument("--port", type=int, default=DEFAULT_PORT)
+    for command in (demo_command, serve_command):
+        command.add_argument(
+            "--pause",
+            type=float,
+            default=1.5,
+            help="seconds between agents' steps while the dashboard is open (default 1.5)",
+        )
         command.add_argument(
             "--claude", action="store_true", help="let Quill write with Claude (uses your account)"
         )
     args = parser.parse_args()
 
     if args.command == "attack":
-        attack(list(ATTACKS) if args.name == "all" else [args.name])
+        if args.keep and args.name == "all":
+            parser.error("--keep works with one attack at a time")
+        attack(list(ATTACKS) if args.name == "all" else [args.name], args.keep, args.port)
         return
 
     stays_open = args.command == "serve" or args.keep
@@ -140,7 +156,7 @@ def main() -> None:
         start = demo if args.command == "demo" else add_team
         agents = start(net, args.claude)
         if stays_open:
-            keep_running(net, agents)
+            keep_running(net, agents, args.pause)
 
 
 if __name__ == "__main__":

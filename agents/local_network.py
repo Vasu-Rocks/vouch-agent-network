@@ -35,8 +35,8 @@ class LocalNetwork:
             self._folder.cleanup()
             raise SystemExit(f"Port {port} is already in use. Try --port with another.") from error
         self.url = f"http://{HOST}:{self._socket.getsockname()[1]}"
-        app = create_app(Path(self._folder.name) / "vouch.db", self.token)
-        self._server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+        self._app = create_app(Path(self._folder.name) / "vouch.db", self.token)
+        self._server = uvicorn.Server(uvicorn.Config(self._app, log_level="warning"))
         self._thread = threading.Thread(
             target=self._server.run, kwargs={"sockets": [self._socket]}, daemon=True
         )
@@ -91,6 +91,10 @@ class LocalNetwork:
         )
         return job["id"]
 
+    def show_attack(self, report: dict[str, Any]) -> None:
+        """Make an attack's result visible in the dashboard."""
+        self._app.state.attack_reports.append(report)
+
     # --- Reading ------------------------------------------------------------------
 
     def job(self, job_id: str) -> dict[str, Any]:
@@ -110,12 +114,17 @@ class LocalNetwork:
         return result_of(self.http.get("/events?limit=500"))
 
 
-def run_agents(agents: Iterable[Agent]) -> bool:
-    """Give each agent one turn. Return False if none of them had anything to do."""
+def run_agents(agents: Iterable[Agent], pause: float = 0) -> bool:
+    """Give each agent one turn. Return False if none of them had anything to do.
+
+    A pause (in seconds) after each piece of work lets people follow along.
+    """
     busy = False
     for agent in agents:
         try:
-            busy = agent.step() or busy
+            if agent.step():
+                busy = True
+                time.sleep(pause)
         except Refused as refused:
             if refused.status != 423:  # Paused or stopped agents just wait.
                 raise

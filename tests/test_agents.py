@@ -165,6 +165,23 @@ def test_quill_declines_when_there_is_no_analyst(net, cast):
     assert cast.job(job_id)["state"] == "cancelled"
 
 
+@pytest.mark.parametrize("ada_turns", [0, 1])  # Offered to Ada, or already being checked.
+def test_cancelling_a_job_also_cancels_its_parts(net, cast, ada_turns):
+    quill, ada, vera = (
+        cast.add(Writer, "Quill"),
+        cast.add(Analyst, "Ada"),
+        cast.add(Checker, "Vera"),
+    )
+    job_id = cast.ask()
+    run_agents([quill])
+    run_agents([quill])
+    run_agents([ada] * ada_turns)
+    net.operator(f"/jobs/{job_id}/cancel")
+    run_until_quiet([quill, ada, vera])
+    assert [job["state"] for job in net.http.get("/jobs").json()] == ["cancelled"] * 2
+    assert net.trust(ada) == 50
+
+
 def test_quill_searches_once_if_every_analyst_disappears(net, cast):
     quill, ada = cast.add(Writer, "Quill"), cast.add(Analyst, "Ada")
     cast.ask()
