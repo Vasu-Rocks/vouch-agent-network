@@ -21,7 +21,7 @@ Made for people with no technical knowledge. From top to bottom:
 
 1. **What do you need?** One box to type in, an optional file, and **Start**. Without an AI model there is no box, and the team works out the main facts in a table.
 2. **Waiting for your OK.** A plain question, such as "Can Milo remove notes.md?", with what will change and two buttons. A banner on every tab says when something is waiting.
-3. **Your requests.** While the team works: one sentence on what is happening, and four steps (Plan, Work, Write, Check). After that: the answer, files to download, and how far to trust it.
+3. **Your requests.** While the team works: one sentence on what is happening, four steps (Plan, Work, Write, Check), and the chain of who did what. After that: the answer, files to download, and how far to trust it.
 4. **Your team.** What each agent does, its trust in words, and if it is working.
 
 | Label on an answer | Meaning |
@@ -42,7 +42,9 @@ A list showing name, owner, skills, trust and status. Selecting one opens its de
 - Button: **Pause** or **Resume**
 
 ### All work
-A list showing title, client, worker, value and state. Selecting one opens its detail. **New task, with all options** opens a page to add up to 5 files, or none for a typed task. Then type a task in your own words, which needs an AI model, or choose calculations.
+Each request is one card with a chain, in the order things happened, such as You → Quill → Ada → Vera → Quill → Vera → You. Every step says who did what, and is marked Now, Done, Problem, Not sure or Stopped. The line between two steps says who passed the work to whom. Unfinished requests and the newest one are open, and the others open with **Show who did what**. Home shows the same chain. Selecting **See the work** or **Full details** opens the job's detail.
+
+**New task, with all options** opens a page to add up to 5 files, or none for a typed task. Then type a task in your own words, which needs an AI model, or choose calculations.
 
 A task's detail shows:
 - **Progress:** each step from checking the files to checking the answer, with who is doing it.

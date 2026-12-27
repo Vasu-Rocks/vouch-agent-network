@@ -83,6 +83,16 @@ def test_every_event_and_attack_has_plain_words_on_the_page():
     assert set(re.findall(r'^  \["([a-z-]+)", "', script, re.MULTILINE)) == set(ATTACKS)
 
 
+def test_the_chain_follows_every_step_of_a_job():
+    chain = (STATIC / "chain.js").read_text(encoding="utf-8")
+    code = "\n".join(f.read_text(encoding="utf-8") for f in (STATIC.parent).glob("*.py"))
+    recorded = set(re.findall(r'action="(job\.[a-z_]+|check\.assigned)"', code))
+    recorded |= {"job.verified", "job.failed"}  # Recorded as f"job.{state}".
+    followed = set(re.findall(r'^    "([a-z_]+\.[a-z_]+)": ', chain, re.MULTILINE))
+    # Accepting and reviewing a job do not hand anything over.
+    assert followed == recorded - {"job.accepted", "job.reviewed"}
+
+
 def test_page_calls_an_agent_trusted_when_the_network_does():
     helpers = (STATIC / "dom.js").read_text(encoding="utf-8")
     assert f"score >= {config.MIN_CHECKER_TRUST} ?" in helpers

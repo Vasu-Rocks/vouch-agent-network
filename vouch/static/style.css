@@ -170,6 +170,25 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .team a { font-size: 17px; font-weight: 600; }
 .tests { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); align-items: start; margin-top: 24px; }
 
+/* Chain: who did what, with an arrow for each hand-over */
+.chain { list-style: none; margin: 16px 0 0; padding: 0; font-size: 15px; }
+.chain .arrow { margin: 4px 0 4px 8px; color: var(--muted); font-size: 13px; }
+.chain .link { display: flex; align-items: center; gap: 8px 16px; padding: 8px; border: 1px solid var(--line); border-left: 4px solid var(--pine); border-radius: 6px; }
+.chain .link p { flex: 1; min-width: 0; }
+.chain .mark { color: var(--muted); font-size: 13px; }
+.chain .now .link { border-color: var(--amber); background: #fdf8ee; }
+.chain .now .mark { color: var(--amber); font-weight: 600; }
+.chain .unsure .link { border-left-color: var(--amber); }
+.chain .bad .link { border-left-color: var(--red); }
+.chain .bad .mark { color: var(--red); }
+.chain .stopped .link { border-left-color: var(--muted); }
+.face { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--pine); color: #fff; font-weight: 600; line-height: 32px; text-align: center; }
+.face.you { background: var(--ink); }
+.chains { max-width: 800px; }
+.intro { margin-bottom: 16px; }
+.card.chosen { border-color: var(--pine); }
+.card details { margin-top: 16px; }
+
 /* Dialog */
 dialog { width: min(480px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); }
 dialog::backdrop { background: rgb(27 36 33 / 45%); }

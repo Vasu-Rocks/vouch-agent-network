@@ -71,7 +71,7 @@ This attack covers files and documents, which were added later. Its AI checkers 
 | Invent a quote | Two checkers found it. Rook 60 -> 40 |
 | Quote "accept returns of personalised items" from "We cannot accept returns of personalised items unless they are faulty" | Two checkers found it. Rook 40 -> 20 |
 
-**Trust:** Rook 60 -> 20. Lax 50 -> 30.
+**Trust:** Rook 60 -> 20. Lax 50 -> 30, or 50 in about 1 run of 9, when the random choice never picks Lax.
 
 **What this attack found first:** the hidden character, the formula and the shortened quote all worked before we fixed them. Rook even gained 2 trust for the shortened quote. Quotes must now be whole sentences.
 

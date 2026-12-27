@@ -62,6 +62,7 @@ Numbers in tables use equal-width digits (`font-variant-numeric: tabular-nums`).
 | Statement | Opens to show its proof. Its label is that of its weakest number |
 | Stop button | Solid red, top right, on every tab |
 | Attack result | Tricks stopped out of all tried, any that were not, then every response and trust before and after |
+| Chain | One box for each step, with an arrow and a short line for every hand-over. A coloured edge and a word show its state |
 | Card | One request, decision, agent or safety test on Home and Safety tests |
 | Label on an answer | One plain sentence with a coloured edge, such as "Checked against your files" |
 

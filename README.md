@@ -50,7 +50,7 @@ After this, no internet connection, account or API key is needed.
 | `python run.py attack bad-files` | An agent misuses files and quotes documents falsely |
 | `python run.py attack all` | All four attacks, one after another |
 | `python run.py serve` | Starts the network and dashboard, with agents waiting for work |
-| `python -m pytest` | Runs all 469 tests, in about 3 minutes |
+| `python -m pytest` | Runs all 470 tests, in about 3 minutes |
 
 Each run uses a new temporary database, so runs never affect each other. Add `--keep` to `demo` or to a single attack to explore the result in the dashboard. Press Ctrl+C to stop.
 
@@ -111,7 +111,7 @@ Ada    50 -> 51.5
 | Files | Read, download, remove and restore files |
 | Team | See what each agent does and how it earned its trust, and pause it |
 | Safety tests | Run each attack with one click. It uses a separate copy, so your work is safe |
-| All work | Every job in full detail: who was chosen and why, the proof and the checks |
+| All work | Each request as a chain: who did what, with an arrow for every hand-over. Open a step for the proof and the checks |
 | History | Everything that happened, with reasons |
 
 **Stop everything** is at the top of every page. Without the private part of the link, the page is read-only.
@@ -129,7 +129,7 @@ Each attack prints what was tried, how the network responded, and trust before a
 | Bad work | 4 of 5 | 60 -> 30.53 | Correct numbers with a misleading summary |
 | Bad files | 10 of 11 | 60 -> 20 | A new file with false text, marked "not proven". It earned no trust |
 
-To see a careless checker get caught, run `python run.py attack bad-work --keep` and open the rejected job worth 10 on the All work page.
+To see a careless checker get caught, run `python run.py attack bad-work --keep` and select **Show who did what** on the last request of the All work page.
 
 ## Tasks in your own words
 

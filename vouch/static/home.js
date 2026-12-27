@@ -1,6 +1,7 @@
 // The Home page: ask for something, approve what needs approval, and read the answers.
 // It uses everyday words. The other pages show the same work in full detail.
 
+import { chainView } from "./chain.js";
 import { $, active, el, ROLES, sizeOf, trustWords } from "./dom.js";
 import { addFiles, MAX_FILES } from "./task_form.js";
 import { ATTEMPTS, CITATION, OPINION } from "./task_view.js";
@@ -172,12 +173,15 @@ function taskCard(job, data) {
       el("p", { role: "status" }, text),
       el("ol", { className: "stages", ariaLabel: `Step ${stage + 1} of ${STAGES.length}` },
         STAGES.map((name, index) => el("li", { className: index < stage ? "done" : index === stage ? "now" : "" }, name))),
+      chainView(job, data),
       el("div", { className: "buttons" },
         button("Stop this request", () => tools.send(`/jobs/${job.id}/cancel`, { reason: "Stopped on the Home page." }),
           `stop-${job.id}`, "plain")));
   }
   return el("article", { className: "card" }, heading, badge(job, data),
     job.state === "verified" ? answer(job) : null,
+    el("details", { "data-key": `who-${job.id}` },
+      el("summary", { "data-key": `who-${job.id}-summary` }, "Show who did what"), chainView(job, data)),
     el("div", { className: "buttons" },
       fileLinks(filesMadeFor(job, data)),
       el("a", { href: `#jobs/${job.id}` }, job.proven && job.state === "verified" ? "How do we know this is right?" : "Show the details")));

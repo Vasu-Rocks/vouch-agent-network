@@ -3,6 +3,7 @@
 // nothing here uses innerHTML.
 
 import { $, el, entries, facts, rolesOf, sizeOf, stateOf, status, time, trustWords } from "./dom.js";
+import { chainCards } from "./chain.js";
 import { askAbout, homePage, setUpHome, showAsk } from "./home.js";
 import { allowTyping, setUpTaskForm, showStored } from "./task_form.js";
 import { answerWithProof, progress } from "./task_view.js";
@@ -97,17 +98,14 @@ function agentDetail(agent, detail) {
 
 function jobsPage(id) {
   const job = data.jobs.find((item) => item.id === id);
-  const rows = data.jobs.map((item) =>
-    el("tr", { className: item.id === id ? "selected" : "" },
-      el("td", {}, el("a", { href: `#jobs/${item.id}` }, item.title), el("br"),
-        el("small", {}, `${item.client.id ? item.client.name : "You"} asked ${item.worker.name}`)),
-      el("td", { className: "number" }, String(item.value)),
-      el("td", {}, status(stateOf(item)))));
   const newTask = action("New task, with all options", "plain", () => { location.hash = "#jobs/new"; });
-  return page("All work", newTask,
-    rows.length ? table(["Work", "Value", "State"], rows)
-      : "Nothing yet. Ask for something on the Home page.",
-    job ? jobDetail(job) : hint("Select some work to see who did it and how it was checked."));
+  const cards = data.jobs.length ? chainCards(data, id) : [hint("Nothing yet. Ask for something on the Home page.")];
+  return [
+    el("div", { className: "heading" }, el("h2", {}, "All work"), newTask),
+    el("p", { className: "intro" }, "Each request, from you to the answer. Arrows show who passed the work to whom."),
+    job ? el("div", { className: "split has-detail" }, el("div", {}, cards), jobDetail(job))
+      : el("div", { className: "chains" }, cards),
+  ];
 }
 
 function jobDetail(job) {
@@ -585,6 +583,8 @@ window.addEventListener("hashchange", () => {
   takeToken();
   render();
   refresh();
+  // On a narrow screen the detail is above the list, so it would open out of sight.
+  document.querySelector(".has-detail > .panel")?.scrollIntoView({ block: "nearest" });
 });
 
 async function keepRefreshing() {
