@@ -3,9 +3,11 @@
 import re
 from pathlib import Path
 
+from agents import writer
 from agents.local_network import LocalNetwork
 from attacks import impersonation
 from tests.test_run import run
+from vouch import files, work
 
 STATIC = Path(__file__).parent.parent / "vouch" / "static"
 
@@ -26,11 +28,24 @@ def test_page_can_only_run_its_own_script(net):
 def test_text_from_agents_is_never_treated_as_html():
     script = "\n".join(
         line
-        for line in (STATIC / "app.js").read_text(encoding="utf-8").splitlines()
+        for file in STATIC.glob("*.js")
+        for line in file.read_text(encoding="utf-8").splitlines()
         if not line.lstrip().startswith("//")
     )
     for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
         assert unsafe not in script
+
+
+def test_limits_on_the_page_match_the_server():
+    form = (STATIC / "task_form.js").read_text(encoding="utf-8")
+    view = (STATIC / "task_view.js").read_text(encoding="utf-8")
+    assert f"MAX_FILES = {files.MAX_FILES_PER_JOB};" in form
+    assert f"MAX_QUESTIONS = {work.MAX_QUESTIONS};" in form
+    assert f"ATTEMPTS = {writer.MAX_ATTEMPTS};" in view
+
+
+def test_browsers_always_ask_for_the_newest_script(net):
+    assert net.http.get("/static/app.js").headers["cache-control"] == "no-cache"
 
 
 def test_page_works_offline():
@@ -40,7 +55,7 @@ def test_page_works_offline():
 
 def test_script_uses_every_part_of_the_page():
     page = (STATIC / "index.html").read_text(encoding="utf-8")
-    script = (STATIC / "app.js").read_text(encoding="utf-8")
+    script = "\n".join(f.read_text(encoding="utf-8") for f in STATIC.glob("*.js"))
     ids = set(re.findall(r'\bid="([^"]+)"', page))
     assert set(re.findall(r'\$\("([^"]+)"\)', script)) <= ids
 

@@ -5,7 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from agents.client import Agent
-from agents.definitions import Question, Table, default_questions, describe
+from agents.definitions import Question, Table, cite, default_questions, describe
 from vouch.tables import to_number
 
 Row = dict[str, str]
@@ -63,7 +63,7 @@ def analyse(tables: Sequence[Table], questions: Sequence[Question] = ()) -> dict
             lines.append(f"No data to work out the {describe(q)}.")
         else:
             claims.append({**q, "id": f"c{len(claims) + 1}", "value": value})
-            lines.append(f"The {describe(q)} is {value}.")
+            lines.append(cite(f"The {describe(q)} is {value}.", claims[-1:]))
     if not claims:  # Work needs at least one claim, so state the size of the file.
         rows = Question(file=tables[0]["name"], measure="count", column=None, where=[])
         claims.append({**rows, "id": "c1", "value": len(tables[0]["rows"])})

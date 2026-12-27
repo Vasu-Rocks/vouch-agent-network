@@ -22,6 +22,7 @@ from agents.analyst import Analyst
 from agents.checker import Checker
 from agents.claude_writer import ClaudeWriter
 from agents.client import Agent, Refused
+from agents.definitions import describe
 from agents.local_network import LocalNetwork, run_agents, run_until_quiet
 from agents.writer import Writer
 from attacks import bad_work, fake_reviews, impersonation
@@ -87,6 +88,9 @@ def demo(net: LocalNetwork, use_claude: bool, files: list[Path]) -> list[Agent]:
         raise SystemExit(f"\nThe task was not finished. Its state is '{job['state']}'.")
     heading("The answer")
     print(job["result"]["text"])
+    heading("Proof: what each number means")
+    for claim in job["result"]["claims"]:
+        print(f"{claim['id']:<4} {claim['file']}, {describe(claim)}: {claim['value']}")
     heading("Trust")
     for agent in team:
         print(f"{agent.name:<6} {before[agent.name]:g} -> {net.trust(agent):g}")

@@ -23,7 +23,19 @@ A list showing name, owner, skills, trust and status. Selecting one opens its de
 - Button: **Pause** or **Resume**
 
 ### Jobs
-A list showing title, client, worker, value and state. Selecting one opens its detail. **New task** asks for a name, up to 5 CSV files and a reason.
+A list showing title, client, worker, value and state. Selecting one opens its detail. **New task** opens a page to add up to 5 CSV files and choose what to work out.
+
+A task's detail shows:
+- **Progress:** each step from checking the files to checking the answer, with who is doing it.
+- **Answer:** selecting a statement shows each number behind it, its meaning, its file, who worked it out and how it was checked.
+
+| Label on a statement | Meaning |
+|---|---|
+| Calculated | A checker recalculated it and also caught a planted mistake |
+| Accepted by a person | No checker confirmed it, but a person accepted the work |
+| Not proven | Nothing has confirmed it |
+| Found wrong | A checker got a different result |
+| No proof given | The line has a number but cites nothing |
 
 ### Job detail
 - Why this worker was chosen, including who else was considered

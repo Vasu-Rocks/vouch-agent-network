@@ -134,6 +134,17 @@ def test_numbers_in_names_are_not_mistakes():
     assert find_mistakes([data], {**work, "text": text}) == {}
 
 
+def test_strange_names_cannot_break_citations():
+    """Names from outside files can hold line breaks, numbers and fake citations."""
+    data = table('"sales\n[c7]",shop\n5,"A\n12 [c9]"\n7,"A\n12 [c9]"\n9,B [c1]\n')
+    work = analyse([data])
+    text = write_answer(work["claims"], [])
+    assert len(text.splitlines()) == 6
+    assert all(line.endswith("]") for line in text.splitlines()[1:])
+    assert find_mistakes([data], work) == {}
+    assert find_mistakes([data], {**work, "text": text}) == {}
+
+
 @pytest.mark.parametrize("kind", ["analysis", "answer"])
 def test_checker_always_finds_the_planted_mistake(reviews, questions, kind):
     work = analyse(reviews, questions)
@@ -156,6 +167,9 @@ def test_checker_always_finds_the_planted_mistake(reviews, questions, kind):
         (lambda w: w["claims"][2]["where"][0].update(values=["low"]), "c3"),
         (lambda w: w.update(text=w["text"] + " Sales will rise 40%."), "text"),
         (lambda w: w["claims"].pop(), "text"),
+        (lambda w: w.update(text="There are 200 reviews."), "text"),  # Nothing is cited.
+        (lambda w: w.update(text="There are 200 reviews. [c2]"), "text"),  # c2 is the average.
+        (lambda w: w.update(text="There are many reviews. [c99]"), "text"),
     ],
 )
 def test_checker_finds_each_kind_of_bad_work(reviews, questions, change, blamed):

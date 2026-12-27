@@ -13,6 +13,7 @@ from vouch.db import transaction
 from vouch.tables import MAX_CHARACTERS, BadFile, Table, read_table
 
 MAX_FILES_PER_JOB = 5
+MAX_GROUPS = 10
 MAX_FILES_PER_AGENT = 5  # Stops an agent from filling the network with files.
 FILE_NAME = r"^[^\\/:*?<>|\x00-\x1f]+\.[cC][sS][vV]$"
 
@@ -62,7 +63,18 @@ def add(conn: sqlite3.Connection, new: NewFile, agent: dict[str, Any] | None) ->
             f"{len(table.kinds)} columns.",
             details={"file_id": file_id},
         )
-    return describe(conn, [file_id])[0]
+    # Values from the file go only to whoever added it, to help them ask questions.
+    return {**describe(conn, [file_id])[0], "groups": _groups(table)}
+
+
+def _groups(table: Table) -> dict[str, list[str]]:
+    """Columns that sort rows into a few groups, such as shops, with the groups' names."""
+    groups = {}
+    for column in table.kinds:
+        names = {row[column] for row in table.rows if row[column]}
+        if 2 <= len(names) <= MAX_GROUPS and all(len(name) <= 200 for name in names):
+            groups[column] = sorted(names)
+    return groups
 
 
 def attach(

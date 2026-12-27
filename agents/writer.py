@@ -4,7 +4,7 @@ from collections import defaultdict
 from typing import Any
 
 from agents.client import Agent
-from agents.definitions import Question, describe, listing
+from agents.definitions import Question, cite, describe, listing, one_line
 from vouch.work import question_key
 
 ANALYSIS_VALUE = 10
@@ -12,7 +12,7 @@ MAX_ATTEMPTS = 3
 
 
 def write_answer(claims: list[dict[str, Any]], questions: list[Question]) -> str:
-    """Write a short answer. Every number in it comes from one of the claims."""
+    """Write a short answer. Each line ends with the claims that prove it."""
     paragraphs = []
     for file in dict.fromkeys(claim["file"] for claim in claims):
         # Claims that differ only in their last condition can be compared.
@@ -25,9 +25,11 @@ def write_answer(claims: list[dict[str, Any]], questions: list[Question]) -> str
         sentences = []
         for group in groups.values():
             if len(group) > 1 and group[0]["where"]:
-                sentences.append(_compare(group))
+                sentences.append(cite(_compare(group), group))
             else:
-                sentences += [f"The {describe(claim)} is {claim['value']}." for claim in group]
+                sentences += [
+                    cite(f"The {describe(claim)} is {claim['value']}.", [claim]) for claim in group
+                ]
         paragraphs.append(f"From {file}:\n" + "\n".join(sentences))
 
     answered = {question_key(claim) for claim in claims}
@@ -46,10 +48,10 @@ def _compare(group: list[dict[str, Any]]) -> str:
 
     def names(value: float) -> str:
         found = [c["where"][-1]["values"] for c in group if c["value"] == value]
-        return listing([listing(values, "or") for values in found])
+        return listing([listing([one_line(v) for v in values], "or") for values in found])
 
     high, low = (pick(claim["value"] for claim in group) for pick in (max, min))
-    start = f"Comparing by {varying['column']}{test}, the {subject} is"
+    start = f"Comparing by {one_line(varying['column'])}{test}, the {subject} is"
     if high == low:
         return f"{start} {high} for {names(high)}."
     return f"{start} highest for {names(high)} ({high}) and lowest for {names(low)} ({low})."

@@ -29,7 +29,8 @@ def make_decoy(work: Work, random: Random | None = None) -> tuple[Work, str]:
 
     old = claim.value
     claim.value = _nearby(old, random)
-    whole_number = rf"(?<![\d.]){re.escape(str(old))}(?!\d|\.\d)"
+    # "c3" in a citation is not a number, so it must stay as it is.
+    whole_number = rf"(?<![\w.]){re.escape(str(old))}(?!\d|\.\d)"
     decoy.text = re.sub(whole_number, str(claim.value), decoy.text)
     return decoy, claim.id
 

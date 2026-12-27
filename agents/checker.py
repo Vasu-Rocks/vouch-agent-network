@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from agents.client import Agent
-from agents.definitions import Question, Table, default_questions, describe, unsupported_numbers
+from agents.definitions import Question, Table, default_questions, describe, problem_with_text
 from vouch.tables import to_number
 from vouch.work import TEXT, problem_with, question_key
 
@@ -121,9 +121,9 @@ def find_mistakes(
     finally:
         data.close()
 
-    unsupported = unsupported_numbers(work["text"], work["claims"], asked)
-    if unsupported:
-        mistakes[TEXT] = f"no claim supports the number {unsupported[0]} in the text"
+    problem = problem_with_text(work["text"], work["claims"], asked)
+    if problem:
+        mistakes[TEXT] = problem
     if missing:
         mistakes[TEXT] = f"missing {', '.join(missing)}"
     return mistakes

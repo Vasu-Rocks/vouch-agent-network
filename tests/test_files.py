@@ -11,11 +11,20 @@ GOOD = "city,people\nLeeds,5\nYork,3\n"
 
 def test_a_file_is_described_but_its_contents_stay_private(net, team):
     file = net.add_file("\ufeffcity,people,since\r\nLeeds,5,2020-01-31\r\n\r\n").json()
+    assert file.pop("groups") == {}
     assert file["rows"] == 1
     assert file["kinds"] == {"city": "text", "people": "number", "since": "date"}
     job = net.operator("/jobs", skill="table.analyze", title="Count", files=[file["id"]], value=5)
     assert job.json()["files"] == [file]
     assert "Leeds" not in net.http.get("/jobs").text + net.http.get("/events").text
+
+
+def test_groups_are_told_only_to_whoever_added_the_file(net, team):
+    many = "".join(f"\n{shop},{i},{'x' * 201 if i % 2 else 'y'}" for i, shop in enumerate(["B", "A", ""] * 4))
+    file = net.add_file("shop,n,long" + many).json()
+    assert file["groups"] == {"shop": ["A", "B"]}  # n has too many, and long is too long.
+    task = {"skill": "table.analyze", "title": "Task", "files": [file["id"]], "value": 5}
+    assert "groups" not in net.operator("/jobs", **task).json()["files"][0]
 
 
 @pytest.mark.parametrize(

@@ -56,6 +56,8 @@ Numbers in tables use equal-width digits (`font-variant-numeric: tabular-nums`).
 | Trust receipt | Signed change, reason, job link, resulting score |
 | Status | Word with a small coloured dot |
 | ID | First 8 characters, with the full ID on selection |
+| Progress step | Status word and dot, step name, one line on who is doing it |
+| Statement | Opens to show its proof. Its label is that of its weakest number |
 | Stop button | Solid red, top right, on every tab |
 | Attack result | Tried, response, trust before and after, got through yes or no |
 

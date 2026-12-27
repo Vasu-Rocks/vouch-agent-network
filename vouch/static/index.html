@@ -33,7 +33,40 @@
     <code>run.py</code> printed.
   </div>
 
-  <main id="main"></main>
+  <main>
+    <div id="page"></div>
+
+    <section id="new-task" hidden>
+      <div class="heading"><h2>New task</h2><a href="#jobs">Back to jobs</a></div>
+      <form id="task-form" class="panel">
+        <label>Name for this task
+          <input id="task-title" type="text" minlength="3" maxlength="120"
+            pattern=".*\S.*\S.*\S.*" title="At least three characters" required>
+        </label>
+
+        <h3>Your files</h3>
+        <p class="muted">Up to 5 CSV files, with column names in the first line. Made-up data only.</p>
+        <ul id="task-file-list" class="files"></ul>
+        <label>Add CSV files
+          <input id="task-files" type="file" accept=".csv" multiple>
+        </label>
+
+        <h3>What to work out</h3>
+        <p id="task-default" class="muted">With no questions, agents work out the main facts in each
+          file. Add a question to choose for yourself.</p>
+        <div id="task-questions"></div>
+        <button id="task-add" class="plain" type="button">Add a question</button>
+        <p class="muted">Agents answer these choices only. They cannot read a question typed in your
+          own words yet.</p>
+
+        <label class="last">Reason, for the activity log
+          <input id="task-reason" type="text" minlength="3" maxlength="300"
+            pattern=".*\S.*\S.*\S.*" title="At least three characters" required>
+        </label>
+        <div class="buttons"><button id="task-submit" type="submit">Give task</button></div>
+      </form>
+    </section>
+  </main>
 
   <dialog id="ask" aria-labelledby="ask-title">
     <form id="ask-form" method="dialog">
@@ -44,26 +77,6 @@
       <div class="buttons">
         <button id="ask-cancel" class="plain" type="button">Go back</button>
         <button id="ask-confirm" type="submit"></button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="task" aria-labelledby="task-heading">
-    <form id="task-form" method="dialog">
-      <h2 id="task-heading">New task</h2>
-      <p>Agents will work out the main facts in each file. They cannot read questions typed in
-        your own words yet. Use made-up data only.</p>
-      <label for="task-title">Name for this task</label>
-      <input id="task-title" type="text" minlength="3" maxlength="120" pattern=".*\S.*\S.*\S.*"
-        title="At least three characters" required>
-      <label for="task-files">Your CSV files, up to 5</label>
-      <input id="task-files" type="file" accept=".csv" multiple required>
-      <label for="task-reason">Reason, for the activity log</label>
-      <input id="task-reason" type="text" minlength="3" maxlength="300" pattern=".*\S.*\S.*\S.*"
-        title="At least three characters" required>
-      <div class="buttons">
-        <button id="task-cancel" class="plain" type="button">Go back</button>
-        <button type="submit">Give task</button>
       </div>
     </form>
   </dialog>

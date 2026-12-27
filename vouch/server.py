@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from vouch import agent_api, db, events, operator_api, registry, trust
@@ -26,6 +26,15 @@ DASHBOARD_HEADERS = {
 }
 
 
+class FreshFiles(StaticFiles):
+    """Makes browsers ask for the newest copy, so an update never mixes old and new scripts."""
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def create_app(
     db_path: str | Path,
     operator_token: str,
@@ -40,7 +49,7 @@ def create_app(
     app.state.clock = clock
     app.state.attack_reports = []
 
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    app.mount("/static", FreshFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/", include_in_schema=False)
     def dashboard() -> FileResponse:

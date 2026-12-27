@@ -33,6 +33,11 @@ def test_the_number_in_the_text_changes_too():
     assert decoy.text == f"Rated {new}. Of 13.45 and 3.41, only {new} counts."
 
 
+def test_citations_never_change():
+    decoy, _ = make_decoy(work("Sold 1. [c1]", 1), Random(1))
+    assert decoy.text == f"Sold {decoy.claims[0].value}. [c1]"
+
+
 def test_shared_numbers_are_avoided():
     """Changing a number used by two claims would give the decoy away."""
     original = work("5 and 5 and 9.", 5, 5, 9)

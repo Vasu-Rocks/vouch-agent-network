@@ -72,7 +72,7 @@ Competition/
     operator_api.py      human control routes
     events.py            chained activity log
     server.py            app setup and public routes
-    static/              dashboard
+    static/              dashboard: app.js, task_form.js, task_view.js and shared dom.js
   agents/
     client.py            signs and sends requests
     definitions.py       what each claim means

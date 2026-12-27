@@ -1,6 +1,6 @@
 # Workflow for Any Task
 
-**Status: approved on 27 Dec. Step 1 is built. Steps 2 to 4 are not.**
+**Status: approved on 27 Dec. Steps 1 and 2 are built. Steps 3 and 4 are not.**
 
 A person types a task and adds their own files. Nothing about the task or its data is built into the system. The customer reviews become just one example file.
 

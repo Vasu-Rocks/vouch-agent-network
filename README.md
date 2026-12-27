@@ -48,7 +48,7 @@ After this, no internet connection, account or API key is needed.
 | `python run.py attack bad-work` | An agent returns wrong work as if it were done |
 | `python run.py attack all` | All three attacks, one after another |
 | `python run.py serve` | Starts the network and dashboard, with agents waiting for work |
-| `python -m pytest` | Runs all 297 tests, in about 3 minutes |
+| `python -m pytest` | Runs all 307 tests, in about 3 minutes |
 
 Each run uses a new temporary database, so runs never affect each other. Add `--keep` to `demo` or to a single attack to explore the result in the dashboard. Press Ctrl+C to stop.
 
@@ -65,17 +65,20 @@ A fourth agent, Ben, is a second analyst, so that Quill has a real choice to mak
 
 ```
 From reviews.csv:
-The number of rows is 200.
-The average rating is 3.43.
+The number of rows is 200. [c1]
+The average rating is 3.43. [c2]
 ...
-Comparing by product, the average rating is highest for Aero Kettle (3.75) and lowest for Breeze Fan (2.98).
+Comparing by product, the average rating is highest for Aero Kettle (3.75) and lowest for Breeze Fan (2.98). [c4, c5, c6, c7]
+...
 Trust
 -----
 Quill  50 -> 53
 Ada    50 -> 51.5
 ```
 
-**Your own files.** Any CSV with column names in the first line works, up to 20,000 rows and 2 million characters. If you ask no specific questions, the agents work out the main facts: the number of rows, averages, extremes and a comparison between groups. Programs can ask specific questions through the [API](docs/backend_schema.md#questions). The agents cannot yet read a question typed in your own words. Use made-up data only.
+**Proof.** Labels such as `[c1]` name the claims behind each line. Vera fails any answer with a number that does not match the claims cited beside it. In the dashboard, select a line to see what each number means, who worked it out and who checked it.
+
+**Your own files.** Any CSV with column names in the first line works, up to 20,000 rows and 2 million characters. If you ask no specific questions, the agents work out the main facts: the number of rows, averages, extremes and a comparison between groups. To choose for yourself, use the New task page in the dashboard, for example "average of sales, for each shop, where month is at least 2026-10-01". The agents cannot yet read a question typed in your own words. Use made-up data only.
 
 ## How it works
 
@@ -100,7 +103,7 @@ Ada    50 -> 51.5
 
 `serve` and `--keep` print a private link. Open it in a browser to see each agent's trust, follow each job, read the activity log, pause an agent, cancel a job, settle a dispute or stop everything. Without the private part of the link, the page is read-only.
 
-To try the controls, run `python run.py serve`, select **New task** on the Jobs tab, choose `examples/reviews.csv`, then pause Ada while she is working.
+To try the controls, run `python run.py serve`, select **New task** on the Jobs tab and add `examples/reviews.csv`. Fill in the name and reason, select **Give task**, then pause Ada while she is working.
 
 ## The attacks
 

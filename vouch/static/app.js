@@ -2,8 +2,11 @@
 // Names, reasons and work come from agents, so they are only ever shown as text:
 // nothing here uses innerHTML.
 
+import { $, el, entries, facts, status, time } from "./dom.js";
+import { setUpTaskForm } from "./task_form.js";
+import { answerWithProof, progress } from "./task_view.js";
+
 const REFRESH_MS = 1000;
-const $ = (id) => document.getElementById(id);
 
 let token = "";
 let data = { agents: [], jobs: [], events: [], attacks: [], network: "", intact: true };
@@ -11,16 +14,6 @@ let lastSeen = "";
 let activityFilter = "";
 
 // --- Building the page -------------------------------------------------------------
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [name, value] of Object.entries(props)) {
-    if (name in node) node[name] = value;
-    else node.setAttribute(name, value);
-  }
-  node.append(...children.flat().filter((child) => child !== null && child !== undefined));
-  return node;
-}
 
 function table(headers, rows) {
   return el("table", {},
@@ -36,24 +29,6 @@ function trust(score) {
     el("div", { className: "bar", ariaHidden: "true" }, fill));
 }
 
-const STATUS = {
-  active: ["Active", "good"],
-  paused: ["Paused", "wait"],
-  offered: ["Offered", ""],
-  accepted: ["In progress", ""],
-  checking: ["Being checked", ""],
-  needs_human: ["Needs a person", "wait"],
-  verified: ["Verified", "good"],
-  failed: ["Failed", "bad"],
-  cancelled: ["Cancelled", ""],
-};
-
-function status(key) {
-  const [text, tone] = STATUS[key] ?? [key, ""];
-  return el("span", { className: `status ${tone}` }, text);
-}
-
-const time = (text) => new Date(text).toLocaleTimeString([], { hour12: false });
 const agentLink = (id, name) => (id ? el("a", { href: `#agents/${id}` }, name) : name);
 const shortId = (id) => el("code", { title: id }, `${id.split("_")[1].slice(0, 8)}`);
 
@@ -61,15 +36,6 @@ function nameOf(id) {
   const agent = data.agents.find((item) => item.id === id);
   if (agent) return agent.name;
   return { operator: "Operator", network: "Network" }[id] ?? id;
-}
-
-function facts(pairs) {
-  return el("dl", {}, pairs.flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
-}
-
-function entries(items) {
-  return el("ul", { className: "entries" }, items.map(([lead, ...rest]) =>
-    el("li", {}, el("div", { className: "lead" }, lead), el("div", {}, rest))));
 }
 
 function action(text, className, onclick) {
@@ -133,7 +99,7 @@ function jobsPage(id) {
         el("small", {}, `${item.client.name} hired ${item.worker.name}`)),
       el("td", { className: "number" }, String(item.value)),
       el("td", {}, status(item.state))));
-  const newTask = action("New task", "", () => $("task").showModal());
+  const newTask = action("New task", "", () => { location.hash = "#jobs/new"; });
   return page("Jobs", newTask,
     rows.length ? table(["Job", "Value", "State"], rows)
       : "No jobs yet. Select “New task” to start one.",
@@ -163,6 +129,15 @@ function jobDetail(job) {
   const story = data.events.filter((event) => event.subject === job.id).reverse()
     .map((event) => [time(event.created_at), el("strong", {}, nameOf(event.actor)), ` ${event.reason}`]);
 
+  const isTask = job.skill === "task.lead";
+  const steps = isTask ? progress(job, data.jobs, data.agents) : null;
+  const work = el("div", {},
+    el("h3", {}, isTask ? "Answer" : "Submitted work"),
+    job.result ? answerWithProof(job, data.jobs)
+      : el("p", { className: "empty" }, job.state === "checking"
+        ? "Hidden until checking ends, so that checkers cannot look up the answer."
+        : "Nothing submitted yet."));
+
   return el("section", { className: "panel" },
     el("h2", {}, job.title),
     facts([
@@ -176,11 +151,8 @@ function jobDetail(job) {
       ...(job.review ? [["Review", `${job.review.stars} out of 5. ${job.review.comment}`]] : []),
     ]),
     buttons.length ? el("div", { className: "buttons" }, buttons) : null,
-    el("h3", {}, "Submitted work"),
-    job.result ? el("p", { className: "work" }, job.result.text)
-      : el("p", { className: "empty" }, job.state === "checking"
-        ? "Hidden until checking ends, so that checkers cannot look up the answer."
-        : "Nothing submitted."),
+    // People want the answer first, once there is one.
+    job.result ? [work, steps] : [steps, work],
     el("h3", {}, "Checks"),
     job.checks.length ? entries(job.checks.map((check) => [
       el("strong", {}, { pass: "Pass", fail: "Fail" }[check.verdict] ?? "Unused"),
@@ -304,9 +276,14 @@ function render() {
     agents: () => agentsPage(id, data.detail), jobs: () => jobsPage(id),
     activity: activityPage, attacks: attacksPage,
   };
-  $("main").replaceChildren(...pages[tab]().filter(Boolean));
+  const isNewTask = tab === "jobs" && id === "new";
+  $("new-task").hidden = !isNewTask;
+  $("task-submit").disabled = $("task-files").disabled = !token;
+  const open = new Set([...$("page").querySelectorAll("details[open]")].map((d) => d.dataset.key));
+  $("page").replaceChildren(...(isNewTask ? [] : pages[tab]().filter(Boolean)));
+  for (const node of $("page").querySelectorAll("details")) node.open = open.has(node.dataset.key);
   if (key && !document.contains(active)) {
-    [...$("main").querySelectorAll("a, button, select")]
+    [...$("page").querySelectorAll("a, button, select, summary")]
       .find((node) => (node.dataset.key ?? node.getAttribute("href")) === key)?.focus();
   }
 }
@@ -397,30 +374,14 @@ $("ask-form").addEventListener("submit", (event) => {
 });
 $("ask-cancel").addEventListener("click", () => $("ask").close());
 
-// --- Giving a task ---------------------------------------------------------------------------------
-
-$("task-form").addEventListener("submit", async () => {
-  const [title, reason] = [$("task-title").value.trim(), $("task-reason").value.trim()];
-  const files = [];
-  for (const file of $("task-files").files) {
-    const added = await send("/files", { name: file.name, content: await file.text() });
-    if (!added) return;
-    files.push(added.id);
-  }
-  const job = await send("/jobs", { skill: "task.lead", title, files, value: 15, reason });
-  if (job) {
-    $("task-form").reset();
-    location.hash = `#jobs/${job.id}`;
-  }
-});
-$("task-cancel").addEventListener("click", () => $("task").close());
-
 $("stop").addEventListener("click", () => ask("Stop everything?",
   "Every agent request will be refused until you resume the network.", "Stop everything",
   (reason) => send("/network/stop", { reason })));
 $("resume").addEventListener("click", () => ask("Resume the network?",
   "Agents can act again. Paused agents stay paused.", "Resume network",
   (reason) => send("/network/resume", { reason })));
+
+setUpTaskForm({ send, showProblem });
 
 // --- Start ----------------------------------------------------------------------------------------------
 

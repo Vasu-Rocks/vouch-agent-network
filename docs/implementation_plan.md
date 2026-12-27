@@ -14,8 +14,8 @@
 |---|---|
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
-| Done | Phases 0 to 6, and step 1 of phase 6b: any CSV from outside. All 297 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
-| Next | Phase 6b step 2: the task form, after approval. The report comes after phase 6b. Also one real `--claude` run once the user has API access |
+| Done | Phases 0 to 6, and steps 1 and 2 of phase 6b: any CSV from outside, the New task page, progress and proof. All 307 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
+| Next | Phase 6b step 3: free typing with Claude, after approval. It needs the user's API access for a real test. The report comes after phase 6b. Also one real `--claude` run once the user has API access |
 | Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/`. Working agents in `agents/`. Attacks in `attacks/`, with results in `docs/attack_results.md`. Demo in `run.py` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
 
@@ -73,7 +73,7 @@
 Requested by the user on 27 Dec, before the report. Design: [task_workflow.md](task_workflow.md).
 - [x] User approves the workflow
 - [x] Step 1: Outside data (`vouch/files.py`, `vouch/tables.py`)
-- [ ] Step 2: Task form
+- [x] Step 2: Task form (`task_form.js`, `task_view.js`, citations in `agents/definitions.py`)
 - [ ] Step 3: Free typing with Claude
 - [ ] Step 4: Recheck everything
 
@@ -157,3 +157,4 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 27 Dec | Choosing the task | The AI tied the agents and data to one example task, so the system looked like a small script | The user asked for any task with outside data. Redesigned the workflow before more code |
 | 27 Dec | Accepting outside files | Ada and Vera changed text to lower case in different ways, so honest work on accented words could have failed | Both now use the same rule, tested on random tables with accents |
 | 27 Dec | Adding the New task form | It asked "What do you want to know?", although the agents ignore typed questions | Changed the wording to say what the agents really do |
+| 27 Dec | Showing proof | A number was accepted if it matched any claim, even one about something else | Each line must now cite its claims, and Vera checks the numbers against those only |

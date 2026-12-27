@@ -14,8 +14,8 @@ from agents.client import Owner
 from agents.local_network import run_until_quiet
 from agents.writer import Writer
 
-GOOD = "Of 200 reviews, 55 gave a low rating. The average is 3.43. Look at noise first."
-INVENTED = "Of 200 reviews, 27.5% gave a low rating. The average is 3.43."
+GOOD = "Of 200 reviews, 55 gave a low rating. The average is 3.43. [c1, c2, c3]\n\nLook at noise first."
+INVENTED = "Of 200 reviews, 27.5% gave a low rating. The average is 3.43. [c1, c2, c3]"
 
 
 def reply(text, stop_reason="end_turn"):
@@ -69,15 +69,17 @@ def test_claude_gets_only_the_checked_facts(claims):
     (request,) = sent
     assert request["model"] == MODEL
     message = request["messages"][0]["content"]
-    assert "Task: What do customers think?\n\nFacts:\n- reviews.csv, number of rows: 200" in message
-    assert "- reviews.csv, average rating where product is Breeze Fan: 2.98" in message
+    assert "Task: What do customers think?\n\nFacts:\n- c1: reviews.csv, number of rows: 200" in message
+    assert "- c5: reviews.csv, average rating where product is Breeze Fan: 2.98" in message
     assert message.count("\n- ") == len(claims)
 
 
 @pytest.mark.parametrize(
     "response, reason",
     [
-        (reply(INVENTED), r"not in the facts \(27.5\)"),
+        (reply(INVENTED), "number 27.5 in the text does not match"),
+        (reply("There are 200 reviews."), "number 200 in the text does not match"),
+        (reply("Many reviews. [c99]"), "cites c99"),
         (reply(""), "empty"),
         (reply("word " * 1000), "too long"),
         (reply("Of 200", "max_tokens"), "stopped early"),

@@ -177,7 +177,7 @@ The operator token is kept only in memory while the server runs, not in the data
 ### Operator token needed
 | Method and path | Purpose |
 |---|---|
-| `POST /operator/files` | Add a CSV file |
+| `POST /operator/files` | Add a CSV file. Also returns its groups, such as shop names, for the New task page |
 | `POST /operator/jobs` | Post a task. The network chooses the worker |
 | `POST /operator/agents/{id}/vouch` | Give starting trust |
 | `POST /operator/agents/{id}/pause` or `/resume` | Control an agent |
@@ -199,7 +199,7 @@ An analysis and a final answer use the same claim format, so one checker can che
 
 ```json
 {
-  "text": "The average rating where product is Breeze Fan is 2.98.",
+  "text": "The average rating where product is Breeze Fan is 2.98. [c1]",
   "claims": [
     {
       "id": "c1",
@@ -213,7 +213,7 @@ An analysis and a final answer use the same claim format, so one checker can che
 }
 ```
 
-The checker recalculates each claim. It also confirms that every question has an answer, and that every number in the text matches a claim or is part of a name. A decoy changes one claim and the matching number in the text.
+The checker recalculates each claim. It also confirms that every question has an answer. Each line of text that contains a number must end with the claims that prove it, such as `[c1, c4]`, and every number on that line must match one of them or be part of a name. A decoy changes one claim and the matching number in the text.
 
 ## Questions
 

@@ -25,6 +25,7 @@ Question = dict[str, Any]
 Table = dict[str, Any]  # name, kinds (column: "number", "date" or "text") and rows
 
 NUMBER = re.compile(r"(?:(?<![\w.])-)?\d+(?:\.\d+)?", re.ASCII)
+CITATION = re.compile(r" \[(c\d{1,3}(?:, c\d{1,3})*)\]$", re.ASCII)
 
 # Limits on the questions asked when a person adds a file without any.
 MAX_GROUPS = 6
@@ -71,12 +72,13 @@ def _is_id(column: str) -> bool:
 
 def describe(q: Question) -> str:
     """Put a question or claim into words, without its value."""
+    column = one_line(q["column"] or "")
     words = {
         "count": "number of rows",
-        "sum": f"total {q['column']}",
-        "average": f"average {q['column']}",
-        "smallest": f"smallest {q['column']}",
-        "largest": f"largest {q['column']}",
+        "sum": f"total {column}",
+        "average": f"average {column}",
+        "smallest": f"smallest {column}",
+        "largest": f"largest {column}",
     }[q["measure"]]
     if q["where"]:
         words += " where " + " and ".join(describe_condition(c) for c in q["where"])
@@ -86,7 +88,13 @@ def describe(q: Question) -> str:
 def describe_condition(condition: dict[str, Any]) -> str:
     test = condition["test"]
     verb = test if test in ("is", "is not", "contains") else f"is {test}"
-    return f"{condition['column']} {verb} {listing(condition['values'], 'or')}"
+    values = [one_line(value) for value in condition["values"]]
+    return f"{one_line(condition['column'])} {verb} {listing(values, 'or')}"
+
+
+def one_line(name: str) -> str:
+    """Names in files can contain line breaks, but a statement must stay on one line."""
+    return " ".join(name.split())
 
 
 def listing(words: Sequence[str], joiner: str = "and") -> str:
@@ -95,19 +103,35 @@ def listing(words: Sequence[str], joiner: str = "and") -> str:
     return f"{', '.join(words[:-1])} {joiner} {words[-1]}"
 
 
-def unsupported_numbers(
-    text: str, claims: Iterable[dict[str, Any]], questions: Iterable[Question] = ()
-) -> list[str]:
-    """Numbers in the text that no claim supports.
+def cite(statement: str, claims: Iterable[dict[str, Any]]) -> str:
+    """End a statement with the claims that prove it, such as "The total is 5. [c1, c2]"."""
+    return f"{statement} [{', '.join(claim['id'] for claim in claims)}]"
 
-    Numbers inside names, such as a product called "Lamp 3", are allowed.
+
+def problem_with_text(
+    text: str, claims: Sequence[dict[str, Any]], questions: Iterable[Question] = ()
+) -> str | None:
+    """Check that every number in the text matches a claim cited on the same line.
+
+    Numbers inside names, such as a product called "Lamp 3", need no proof.
     """
-    claims = list(claims)
-    known = {str(claim["value"]) for claim in claims}
+    in_names = set()
     for q in [*claims, *questions]:
         names = [q["file"], q["column"] or ""]
         for condition in q["where"]:
             names += [condition["column"], *condition["values"]]
         for name in names:
-            known.update(NUMBER.findall(name))
-    return [number for number in NUMBER.findall(text) if number not in known]
+            in_names.update(NUMBER.findall(name))
+
+    values = {claim["id"]: str(claim["value"]) for claim in claims}
+    for line in text.splitlines():
+        found = CITATION.search(line)
+        cited = found[1].split(", ") if found else []
+        for claim_id in cited:
+            if claim_id not in values:
+                return f"the text cites {claim_id}, which does not exist"
+        allowed = in_names | {values[claim_id] for claim_id in cited}
+        for number in NUMBER.findall(line[: found.start()] if found else line):
+            if number not in allowed:
+                return f"the number {number} in the text does not match a claim cited beside it"
+    return None
