@@ -5,13 +5,20 @@
 import { $, el, entries, facts, rolesOf, sizeOf, stateOf, status, time, trustWords } from "./dom.js";
 import { chainCards } from "./chain.js";
 import { askAbout, homePage, setUpHome, showAsk } from "./home.js";
+import { setUpSettings, showSettings } from "./settings.js";
 import { allowTyping, setUpTaskForm, showStored } from "./task_form.js";
 import { answerWithProof, progress } from "./task_view.js";
 
 const REFRESH_MS = 1000;
+const PUBLIC_REFRESH_MS = 2500; // The public server is small and shared.
+const LONGEST_TEST_MS = 5 * 60 * 1000;
 
 let token = "";
-let data = { agents: [], jobs: [], files: [], events: [], attacks: [], network: "", intact: true };
+let copy = ""; // On the public website, the ID of this visitor's private copy.
+let isPublic = false;
+let hasEnded = false;
+let lastStatus = "";
+let data = { agents: [], jobs: [], files: [], events: [], attacks: [], network: "", intact: true, ai: null };
 let lastSeen = "";
 const contents = new Map(); // What is inside files, by file or job ID. This never changes.
 let activityFilter = "";
@@ -269,7 +276,7 @@ const ACTIONS = {
   "job.submitted": "Handed in work", "job.verified": "Accepted work", "network.running": "Started again",
   "network.stopped": "Stopped everything", "owner.registered": "Joined as an owner",
   "replay.refused": "Refused a copied message", "request.refused": "Refused a request",
-  "safety.tested": "Ran a safety test", "trust.failed": "Lowered trust", "trust.verified": "Raised trust",
+  "ai.changed": "Changed the AI model", "safety.tested": "Ran a safety test", "trust.failed": "Lowered trust", "trust.verified": "Raised trust",
   "trust.vouched": "Gave starting trust", "trust.review": "Changed trust",
   "trust.missed_decoy": "Lowered trust", "trust.impersonation": "Lowered trust",
 };
@@ -327,9 +334,22 @@ const running = new Set();
 async function runTest(id) {
   running.add(id);
   render();
-  await send(`/safety-tests/${id}`, {});
+  const result = await send(`/safety-tests/${id}`, {});
+  if (result?.running) await finished(id);
   running.delete(id);
   render();
+}
+
+// On a slow server the test goes on after the first answer, so wait for its report.
+async function finished(id) {
+  const name = TESTS.find(([test]) => test === id)[1];
+  const when = () => data.attacks.find((report) => report.name === name)?.finished_at;
+  const before = when();
+  const giveUp = Date.now() + LONGEST_TEST_MS;
+  while (when() === before && Date.now() < giveUp && !hasEnded) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  if (when() === before) showProblem("This test took too long. Try it again in a few minutes.");
 }
 
 function attacksPage() {
@@ -385,7 +405,7 @@ function page(title, button, list, detail) {
 
 function route() {
   const [tab, id] = location.hash.slice(1).split("/");
-  return { tab: ["home", "agents", "jobs", "files", "activity", "attacks"].includes(tab) ? tab : "home", id };
+  return { tab: ["home", "agents", "jobs", "files", "activity", "attacks", "settings"].includes(tab) ? tab : "home", id };
 }
 
 function render() {
@@ -399,7 +419,9 @@ function render() {
   if ($("waiting-text").textContent !== waitingText) $("waiting-text").textContent = waitingText;
   $("stop").hidden = stopped;
   $("stop").disabled = $("resume").disabled = !token;
-  $("read-only").hidden = Boolean(token);
+  $("read-only").hidden = Boolean(token) || isPublic || !data.network;
+  $("public-note").hidden = !isPublic || !token || tab !== "home";
+  $("ended").hidden = !hasEnded;
   for (const link of document.querySelectorAll(".tabs a")) {
     if (link.hash === `#${tab}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -410,13 +432,14 @@ function render() {
   const key = active?.dataset?.key ?? active?.getAttribute?.("href");
   const pages = {
     home: () => homePage(data, contents), agents: () => agentsPage(id, data.detail), jobs: () => jobsPage(id), files: () => filesPage(id),
-    activity: activityPage, attacks: attacksPage,
+    activity: activityPage, attacks: attacksPage, settings: () => [],
   };
   const isNewTask = tab === "jobs" && id === "new";
   $("new-task").hidden = !isNewTask;
-  const canType = data.agents.some((a) => a.status === "active" && a.skills.includes("task.plan"));
+  const canType = Boolean(data.ai?.model) && data.agents.some((a) => a.status === "active" && a.skills.includes("task.plan"));
   allowTyping(canType);
   showAsk(tab === "home", canType, token);
+  showSettings(tab === "settings", data.ai, isPublic, Boolean(token));
   showStored(data.files.filter((file) => !file.removed));
   $("task-submit").disabled = $("task-files").disabled = !token;
   const open = new Set([...$("page").querySelectorAll("details[open]")].map((d) => d.dataset.key));
@@ -430,23 +453,36 @@ function render() {
 
 // --- Talking to the server ---------------------------------------------------------------------
 
+// Each visitor to the public website has a private copy, and this says which one.
+const copyHeader = () => (copy ? { "X-Vouch-Copy": copy } : {});
+
 async function get(path) {
-  const headers = path.startsWith("/operator") ? { "X-Operator-Token": token } : {};
+  const headers = { ...copyHeader(), ...(path.startsWith("/operator") ? { "X-Operator-Token": token } : {}) };
   const response = await fetch(path, { headers });
+  if (response.status === 410) endCopy();
   if (!response.ok) throw new Error(`${path} returned ${response.status}`);
   return response.json();
 }
 
 async function refresh() {
   const { tab, id } = route();
+  if (hasEnded || (isPublic && !copy)) return;
   try {
+    // Most of the time nothing has changed, and one small request shows that.
+    const status = await get("/status");
+    const now = JSON.stringify([status, tab, id, token]);
+    if (now === lastStatus) {
+      if ($("problem").dataset.kind === "connection") showProblem("");
+      return;
+    }
     const [agents, jobs, log, attacks] = await Promise.all(
       ["/agents", "/jobs", "/events?limit=500", "/attacks"].map(get));
     const known = tab === "agents" && agents.some((agent) => agent.id === id);
     const detail = known ? await get(`/agents/${id}/trust`) : null;
     const files = token ? await get("/operator/files").catch(() => []) : [];
     await loadContents(tab, id, jobs, files);
-    const latest = { agents, jobs, files, attacks, detail, ...log };
+    const latest = { agents, jobs, files, attacks, detail, ai: status.ai, ...log };
+    lastStatus = now;
     if ($("problem").dataset.kind === "connection") showProblem("");
     const seen = JSON.stringify([latest, tab, id, contents.size]);
     if (seen !== lastSeen) {
@@ -455,7 +491,10 @@ async function refresh() {
       render();
     }
   } catch {
-    showProblem("Cannot reach the server. Check that run.py is still running. Showing the last known data.", "connection");
+    lastStatus = "";
+    if (hasEnded) return;
+    const advice = isPublic ? "Trying again." : "Check that run.py is still running.";
+    showProblem(`Cannot reach the server. ${advice} Showing the last known data.`, "connection");
   }
 }
 
@@ -478,8 +517,10 @@ function showProblem(text, kind = "action") {
 function whyRefused(status, detail) {
   if (typeof detail === "string") return `${detail.replace(/\.$/, "")}.`;
   // This server always explains itself in words, so an older one must still be running.
-  if (status < 500) return "This page is newer than the server. Stop run.py, start it again and open the new link.";
-  return "The server had an unexpected problem. The window where run.py is running shows the details.";
+  if (status < 500) return isPublic ? "The page and the server do not match. Reload the page."
+    : "This page is newer than the server. Stop run.py, start it again and open the new link.";
+  return isPublic ? "The server had an unexpected problem. Try again."
+    : "The server had an unexpected problem. The window where run.py is running shows the details.";
 }
 
 // Returns the server's answer, or null if nothing was changed.
@@ -489,11 +530,13 @@ async function send(path, body) {
   try {
     const response = await fetch(`/operator${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Operator-Token": token },
+      headers: { "Content-Type": "application/json", "X-Operator-Token": token, ...copyHeader() },
       body: JSON.stringify(body),
     });
     if (response.ok) {
       result = await response.json();
+    } else if (response.status === 410) {
+      endCopy();
     } else {
       const { detail } = await response.json().catch(() => ({}));
       showProblem(`Nothing was changed. ${whyRefused(response.status, detail)}`);
@@ -564,7 +607,8 @@ $("waiting-show").addEventListener("click", () => {
 });
 
 setUpTaskForm({ send, complain, openFile });
-setUpHome({ send, complain, save, token: () => token });
+setUpHome({ send, complain, save, token: () => token, example: () => get("/example") });
+setUpSettings(send);
 
 // --- Start ----------------------------------------------------------------------------------------------
 
@@ -577,7 +621,61 @@ function takeToken() {
     history.replaceState(null, "", "#home");
   }
   token = sessionStorage.getItem("token") ?? "";
+  copy = sessionStorage.getItem("copy") ?? "";
 }
+
+// --- The public website: a private copy for each visitor ---------------------------------
+
+function endCopy() {
+  hasEnded = true;
+  token = copy = "";
+  sessionStorage.removeItem("token");
+  sessionStorage.removeItem("copy");
+  render();
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A sleeping server can fail a few times before it answers.
+async function askSite() {
+  for (let tries = 0; ; tries += 1) {
+    try {
+      const response = await fetch("/site");
+      if (response.ok) return await response.json();
+    } catch { /* Try again below. */ }
+    if (tries >= 1) $("waking").hidden = false;
+    await wait(3000);
+  }
+}
+
+async function startCopy() {
+  $("start-over").disabled = true;
+  $("waking").hidden = false;
+  showProblem("");
+  try {
+    const response = await fetch("/copies", { method: "POST" });
+    const answer = await response.json();
+    if (!response.ok) throw new Error(answer.detail);
+    sessionStorage.setItem("token", answer.token);
+    sessionStorage.setItem("copy", answer.copy);
+    takeToken();
+    hasEnded = false;
+    lastStatus = lastSeen = "";
+    contents.clear();
+  } catch (error) {
+    hasEnded = true;
+    showProblem(`Your copy could not start. ${error.message}.`);
+  }
+  $("waking").hidden = true;
+  $("start-over").disabled = false;
+  render();
+  await refresh();
+}
+
+$("start-over").addEventListener("click", async () => {
+  await startCopy();
+  if (copy) location.reload(); // Clears what the page still remembers about the old copy.
+});
 
 window.addEventListener("hashchange", () => {
   takeToken();
@@ -588,10 +686,20 @@ window.addEventListener("hashchange", () => {
 });
 
 async function keepRefreshing() {
-  await refresh();
-  setTimeout(keepRefreshing, REFRESH_MS);
+  // A hidden page needs no news, and this lets the public server rest.
+  if (!isPublic || !document.hidden) await refresh();
+  setTimeout(keepRefreshing, isPublic ? PUBLIC_REFRESH_MS : REFRESH_MS);
 }
 
-takeToken();
-render();
-keepRefreshing();
+async function start() {
+  takeToken();
+  render();
+  const slow = setTimeout(() => { $("waking").hidden = false; }, 3000);
+  isPublic = (await askSite()).public;
+  clearTimeout(slow);
+  $("waking").hidden = true;
+  if (isPublic && !copy) await startCopy();
+  keepRefreshing();
+}
+
+start();

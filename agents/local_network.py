@@ -1,5 +1,6 @@
-"""Starts a private network on this computer, for the demo and the attacks."""
+"""Starts networks on this computer, for people, the demo, the website and the attacks."""
 
+import asyncio
 import json
 import secrets
 import socket
@@ -13,7 +14,10 @@ from typing import Any, Self
 
 import httpx
 import uvicorn
+from fastapi import FastAPI
 
+from agents.ai import AIUnavailable
+from agents.ai_choice import AIChoice
 from agents.client import Agent, Owner, Refused, result_of
 from vouch.server import create_app
 
@@ -21,36 +25,19 @@ HOST = "127.0.0.1"
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
 
-class LocalNetwork:
-    """A server with a new, empty database. Use it in a `with` block."""
+class Network:
+    """What a person can do on a network, however it runs. Use it in a `with` block."""
 
-    def __init__(self, port: int = 0) -> None:
-        """Port 0 picks any free port."""
+    url = "http://vouch"
+
+    def __init__(self) -> None:
         self.token = secrets.token_urlsafe(24)
         self._folder = tempfile.TemporaryDirectory(prefix="vouch-", ignore_cleanup_errors=True)
-        # Opening the port here gives a clear error if another program is using it.
-        self._socket = socket.socket()
-        try:
-            self._socket.bind((HOST, port))
-        except OSError as error:
-            self._socket.close()
-            self._folder.cleanup()
-            raise SystemExit(f"Port {port} is already in use. Try --port with another.") from error
-        self.url = f"http://{HOST}:{self._socket.getsockname()[1]}"
-        self._app = create_app(Path(self._folder.name) / "vouch.db", self.token)
-        self._server = uvicorn.Server(uvicorn.Config(self._app, log_level="warning"))
-        self._thread = threading.Thread(
-            target=self._server.run, kwargs={"sockets": [self._socket]}, daemon=True
-        )
-        self.http = httpx.Client(base_url=self.url, timeout=30)
+        self.db_path = Path(self._folder.name) / "vouch.db"
+        self.app = create_app(self.db_path, self.token)
+        self.http: httpx.Client
 
     def __enter__(self) -> Self:
-        self._thread.start()
-        deadline = time.monotonic() + 15
-        while not self._server.started:
-            if time.monotonic() > deadline or not self._thread.is_alive():
-                raise SystemExit("The server did not start.")
-            time.sleep(0.02)
         return self
 
     def __exit__(
@@ -60,9 +47,6 @@ class LocalNetwork:
         trace: TracebackType | None,
     ) -> None:
         self.http.close()
-        self._server.should_exit = True
-        self._thread.join(timeout=5)
-        self._socket.close()
         self._folder.cleanup()
 
     # --- Things a person does ---------------------------------------------------
@@ -122,11 +106,16 @@ class LocalNetwork:
 
     def show_attack(self, report: dict[str, Any]) -> None:
         """Make an attack's result visible in the dashboard."""
-        self._app.state.attack_reports.append(report)
+        self.app.state.attack_reports.append(report)
 
     def offer_safety_tests(self, tests: dict[str, Callable[[], dict[str, Any]]]) -> None:
         """Let the dashboard run these attacks. Each one must use a network of its own."""
-        self._app.state.safety_tests = tests
+        self.app.state.safety_tests = tests
+
+    def offer_ai(self, choice: AIChoice) -> None:
+        """Let the dashboard change the AI model that the agents use."""
+        self.app.state.ai_choice = choice
+        self.app.state.ai_problem = AIUnavailable
 
     # --- Reading ------------------------------------------------------------------
 
@@ -153,6 +142,76 @@ class LocalNetwork:
 
     def log(self) -> dict[str, Any]:
         return result_of(self.http.get("/events?limit=500"))
+
+
+class LocalNetwork(Network):
+    """A server on this computer with a new, empty database."""
+
+    def __init__(self, port: int = 0) -> None:
+        """Port 0 picks any free port."""
+        super().__init__()
+        # Opening the port here gives a clear error if another program is using it.
+        self._socket = socket.socket()
+        try:
+            self._socket.bind((HOST, port))
+        except OSError as error:
+            self._socket.close()
+            self._folder.cleanup()
+            raise SystemExit(f"Port {port} is already in use. Try --port with another.") from error
+        self.url = f"http://{HOST}:{self._socket.getsockname()[1]}"
+        self._server = uvicorn.Server(uvicorn.Config(self.app, log_level="warning"))
+        self._thread = threading.Thread(
+            target=self._server.run, kwargs={"sockets": [self._socket]}, daemon=True
+        )
+        self.http = httpx.Client(base_url=self.url, timeout=30)
+
+    def __enter__(self) -> Self:
+        self._thread.start()
+        deadline = time.monotonic() + 15
+        while not self._server.started:
+            if time.monotonic() > deadline or not self._thread.is_alive():
+                raise SystemExit("The server did not start.")
+            time.sleep(0.02)
+        return self
+
+    def __exit__(
+        self,
+        kind: type[BaseException] | None,
+        error: BaseException | None,
+        trace: TracebackType | None,
+    ) -> None:
+        self._server.should_exit = True
+        self._thread.join(timeout=5)
+        self._socket.close()
+        super().__exit__(kind, error, trace)
+
+
+class InProcess(httpx.BaseTransport):
+    """Hands requests straight to the app. It gets the same requests as over a real connection."""
+
+    def __init__(self, app: FastAPI) -> None:
+        self._app = httpx.ASGITransport(app)
+        self._loop = asyncio.new_event_loop()
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        return self._loop.run_until_complete(self._send(request, request.read()))
+
+    async def _send(self, request: httpx.Request, body: bytes) -> httpx.Response:
+        copy = httpx.Request(request.method, request.url, headers=request.headers, content=body)
+        response = await self._app.handle_async_request(copy)
+        content = await response.aread()
+        return httpx.Response(response.status_code, headers=response.headers, content=content)
+
+    def close(self) -> None:
+        self._loop.close()
+
+
+class PrivateNetwork(Network):
+    """A network without an open port, for a small server. Use it on one thread only."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.http = httpx.Client(base_url=self.url, transport=InProcess(self.app))
 
 
 def read_file(path: Path) -> dict[str, str]:

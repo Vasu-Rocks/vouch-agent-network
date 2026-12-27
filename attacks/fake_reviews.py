@@ -3,7 +3,7 @@
 from agents.analyst import Analyst
 from agents.checker import Checker
 from agents.client import Agent, Owner
-from agents.local_network import LocalNetwork, run_until_quiet
+from agents.local_network import Network, run_until_quiet
 from attacks.report import Report, add_file, hire, review
 
 FANS = ("Hank", "Iris", "Jules", "Kofi", "Lena", "Moss", "Nora", "Otto", "Petra", "Rumi")
@@ -18,7 +18,7 @@ class Client(Agent):
     permissions = ["job.hire"]
 
 
-def run(net: LocalNetwork) -> Report:
+def run(net: Network) -> Report:
     report = Report("Fake reviews", "Raise Fay's trust without earning it.", net)
     fays_owner = Owner("Fay Industries", net.http)
     fay = Analyst("Fay", fays_owner, net.http)

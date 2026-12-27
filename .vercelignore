@@ -1,0 +1,6 @@
+# Vercel serves only the dashboard. The Python server runs on Render.
+/*
+!/vercel.json
+!/vouch
+/vouch/*
+!/vouch/static

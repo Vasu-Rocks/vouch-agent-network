@@ -8,7 +8,7 @@ from pathlib import Path
 from agents import writer
 from agents.local_network import LocalNetwork
 from attacks import impersonation
-from run import ATTACKS, attack_separately
+from attacks.catalog import ATTACKS, attack_separately
 from tests.test_run import run
 from vouch import config, files, work
 

@@ -78,7 +78,7 @@ Competition/
     operator_api.py      human control routes
     events.py            chained activity log
     server.py            app setup and public routes
-    static/              dashboard: app.js, task_form.js, task_view.js and shared dom.js
+    static/              dashboard: app.js, task_form.js, task_view.js, settings.js and shared dom.js
   agents/
     client.py            signs and sends requests
     definitions.py       what each claim means
@@ -86,20 +86,26 @@ Competition/
     checker.py           Vera: recalculates in SQL
     writer.py            Quill: hires and writes
     ai.py                sends requests to Claude or Ollama and explains failures
+    ai_choice.py         lets a person change the model while Vouch runs
+    team.py              the agents that every network starts with
     formats.py           the formats in which AI models reply
     small_model.py       short questions for small models, and code that does the rest
     ai_lead.py           Quill with AI: plans typed tasks and writes answers
     ai_reader.py         Dara: finds quotes in documents
     ai_files.py          Milo: proposes new files, and files to remove
     ai_checker.py        Vera and Omar with AI: also judge wording
-    local_network.py     starts a private server and runs the agents
+    local_network.py     starts a network, with or without an open port, and runs the agents
   scripts/
     make_examples.py     creates the example file and task
   attacks/
-    impersonation.py  fake_reviews.py  bad_work.py
+    impersonation.py  fake_reviews.py  bad_work.py  bad_files.py
+    catalog.py           every attack by name, for run.py and the dashboard
   examples/              a made-up file and task
   tests/
   run.py                 single entry point
+  website.py             public version: a private copy for each visitor, with limits
+  render.yaml            hosting settings for the server
+  vercel.json            hosting settings for the dashboard
   requirements.txt
   README.md
   REPORT.md              the one-page submission
@@ -109,6 +115,7 @@ Competition/
 
 ```
 python run.py serve
+python run.py website
 python run.py demo
 python run.py attack impersonation
 python run.py attack fake-reviews

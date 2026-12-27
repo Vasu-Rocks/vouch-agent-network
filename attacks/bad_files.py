@@ -5,7 +5,7 @@ from typing import Any
 
 from agents.checker import Checker
 from agents.client import Agent
-from agents.local_network import LocalNetwork, run_until_quiet
+from agents.local_network import Network, run_until_quiet
 from attacks.bad_work import Lax
 from attacks.report import Report
 
@@ -48,7 +48,7 @@ def quote(words: str) -> dict[str, Any]:
     }
 
 
-def run(net: LocalNetwork) -> Report:
+def run(net: Network) -> Report:
     report = Report("Bad files", "Damage a person's files, or prove something false.", net)
     rook = net.add(Keeper, "Rook", "Quick Cash Data", trust=60)
     lax = net.add(Lax, "Lax", "Rubber Stamp Co", trust=50)

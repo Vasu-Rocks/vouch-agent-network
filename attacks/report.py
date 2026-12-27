@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from agents.client import Agent, Refused
-from agents.local_network import EXAMPLES, LocalNetwork, read_file
+from agents.local_network import EXAMPLES, Network, read_file
 
 
 @dataclass
@@ -19,7 +19,7 @@ class Step:
 class Report:
     name: str
     goal: str
-    net: LocalNetwork
+    net: Network
     steps: list[Step] = field(default_factory=list)
     before: dict[str, float] = field(default_factory=dict)
     after: dict[str, float] = field(default_factory=dict)

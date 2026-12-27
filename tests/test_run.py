@@ -45,7 +45,7 @@ def test_serve_keeps_agents_working(tmp_path):
         probe.bind(("127.0.0.1", 0))
         port = str(probe.getsockname()[1])
     process = subprocess.Popen(
-        [sys.executable, "-u", "run.py", "serve", "--port", port, "--pause", "0"],
+        [sys.executable, "-u", "run.py", "serve", "--no-ai", "--port", port, "--pause", "0"],
         cwd=ROOT,
         stdout=subprocess.PIPE,
         text=True,

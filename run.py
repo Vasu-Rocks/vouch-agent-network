@@ -22,54 +22,19 @@ import argparse
 import io
 import sys
 import time
-from functools import partial
 from pathlib import Path
 from typing import Any
 
-from agents.ai import AI, OLLAMA_MODEL, Claude, Ollama
-from agents.ai_checker import AIChecker
-from agents.ai_files import FileKeeper
-from agents.ai_lead import AILead
-from agents.ai_reader import Reader
-from agents.analyst import Analyst
-from agents.checker import Checker
+from agents.ai import AI, OLLAMA_MODEL, AIUnavailable, Claude, Ollama, find_ollama
+from agents.ai_choice import AIChoice
 from agents.client import Agent, Refused
 from agents.definitions import describe, one_line
 from agents.local_network import LocalNetwork, run_agents, run_until_quiet
-from agents.writer import Writer
-from attacks import bad_files, bad_work, fake_reviews, impersonation
+from agents.team import add_team
+from attacks.catalog import ATTACKS, safety_tests
 from attacks.report import Report
 
 DEFAULT_PORT = 8000
-ATTACKS = {
-    "impersonation": impersonation.run,
-    "fake-reviews": fake_reviews.run,
-    "bad-work": bad_work.run,
-    "bad-files": bad_files.run,
-}
-
-
-def add_team(net: LocalNetwork, ai: AI | None) -> list[Agent]:
-    """The working agents. Ben is there so that Quill has a real choice to make."""
-    analysts = [
-        net.add(Analyst, "Ada", "Northwind Labs", trust=50),
-        net.add(Analyst, "Ben", "Harbour Data", trust=45),
-    ]
-    if ai is None:
-        return [
-            net.add(Writer, "Quill", "Inkwell Studio", trust=50),
-            *analysts,
-            net.add(Checker, "Vera", "Plumb Line Audits", trust=50),
-        ]
-    # Judging words is less certain than checking numbers, so there is a second checker.
-    return [
-        net.add(AILead, "Quill", "Inkwell Studio", trust=50, ai=ai),
-        *analysts,
-        net.add(Reader, "Dara", "Paper Trail", trust=50, ai=ai),
-        net.add(FileKeeper, "Milo", "Tidy Shelf", trust=50, ai=ai),
-        net.add(AIChecker, "Vera", "Plumb Line Audits", trust=50, ai=ai),
-        net.add(AIChecker, "Omar", "Second Look", trust=50, ai=ai),
-    ]
 
 
 def heading(text: str) -> None:
@@ -165,11 +130,6 @@ def attack(names: list[str], keep: bool, port: int) -> None:
         print("Nothing.")
 
 
-def attack_separately(name: str) -> dict[str, Any]:
-    with LocalNetwork() as net:
-        return ATTACKS[name](net).as_dict()
-
-
 def keep_running(net: LocalNetwork, agents: list[Agent], pause: float) -> None:
     print("\nDashboard, with controls (keep this link private):")
     print(f"    {net.url}/#token={net.token}")
@@ -181,6 +141,14 @@ def keep_running(net: LocalNetwork, agents: list[Agent], pause: float) -> None:
                 time.sleep(0.5)
     except KeyboardInterrupt:
         print("Stopped.")
+
+
+def ollama_if_ready() -> AI | None:
+    """The free local model, without the person having to ask for it."""
+    try:
+        return Ollama(find_ollama())
+    except AIUnavailable:
+        return None
 
 
 def main() -> None:
@@ -227,10 +195,19 @@ def main() -> None:
             action="store_true",
             help="understand typed tasks, with Claude (uses your paid API account)",
         )
+        if command is serve_command:
+            models.add_argument("--no-ai", action="store_true", help="start without an AI model")
+    commands.add_parser("website", help="give each visitor a private copy (for public hosting)")
     args = parser.parse_args()
     # Answers can be in any language, but some Windows terminals cannot show every letter.
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(errors="replace")
+
+    if args.command == "website":
+        from website import start  # Only needed here.
+
+        start()
+        return
 
     if args.command == "attack":
         if args.keep and args.name == "all":
@@ -254,9 +231,12 @@ def main() -> None:
         if args.command == "demo":
             agents = demo(net, ai, args.file, args.task.strip())
         else:
-            agents = add_team(net, ai)
+            choice = AIChoice(ai or (None if args.no_ai else ollama_if_ready()))
+            net.offer_ai(choice)
+            print(f"AI model: {choice.name}. You can change it in Settings.")
+            agents = add_team(net, choice)
         if stays_open:
-            net.offer_safety_tests({name: partial(attack_separately, name) for name in ATTACKS})
+            net.offer_safety_tests(safety_tests())
             keep_running(net, agents, args.pause)
 
 

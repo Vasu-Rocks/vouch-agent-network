@@ -5,19 +5,19 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from agents.analyst import Analyst
 from agents.client import Agent, Owner, result_of
-from agents.local_network import LocalNetwork
+from agents.local_network import Network
 from agents.writer import Writer
 from attacks.report import Report, refusal_from
 from vouch import identity
 
 
-def send_as(net: LocalNetwork, key: Ed25519PrivateKey, claimed_id: str) -> None:
+def send_as(net: Network, key: Ed25519PrivateKey, claimed_id: str) -> None:
     """Ask for an agent's private inbox, signing with any key we like."""
     headers = identity.signed_headers(key, claimed_id, "GET", "/inbox")
     result_of(net.http.get("/inbox", headers=headers))
 
 
-def capture_request(net: LocalNetwork, agent: Agent) -> httpx.Request:
+def capture_request(net: Network, agent: Agent) -> httpx.Request:
     """Record a real request as it is sent, like someone listening on the network."""
     captured: list[httpx.Request] = []
     net.http.event_hooks["request"].append(captured.append)
@@ -28,7 +28,7 @@ def capture_request(net: LocalNetwork, agent: Agent) -> httpx.Request:
     return captured[0]
 
 
-def run(net: LocalNetwork) -> Report:
+def run(net: Network) -> Report:
     report = Report("Impersonation", "Use Ada's identity and reputation without her key.", net)
     ada = net.add(Analyst, "Ada", "Northwind Labs", trust=50)
     quill = net.add(Writer, "Quill", "Inkwell Studio", trust=50)

@@ -35,6 +35,15 @@ export function setUpHome(given) {
     showFiles();
   });
 
+  $("home-example").addEventListener("click", async () => {
+    const example = await tools.example().catch(() => null);
+    if (!example) return tools.complain("The example could not be opened.");
+    await addFiles([new File([example.content], example.name, { type: "text/csv" })], files, tools);
+    showFiles();
+    if (canType && !$("home-words").value) $("home-words").value = "Which product do customers like least?";
+    $("home-submit").focus();
+  });
+
   $("home-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const words = canType ? $("home-words").value.trim() : "";
@@ -65,7 +74,7 @@ export function showAsk(visible, allowed, token) {
   $("home-ask").hidden = !visible;
   $("home-typing").hidden = !allowed;
   $("home-no-ai").hidden = allowed;
-  $("home-submit").disabled = $("home-files").disabled = !token;
+  $("home-submit").disabled = $("home-files").disabled = $("home-example").disabled = !token;
 }
 
 // Start a new request about a file that is already in Vouch.
@@ -104,7 +113,7 @@ export function homePage(data, contents) {
       ? tasks.slice(0, SHOWN_TASKS).map((job) => taskCard(job, data))
       : [el("p", { className: "card empty" }, "Nothing yet. Your answers will appear here.")],
     tasks.length > SHOWN_TASKS ? el("a", { href: "#jobs" }, `See all ${tasks.length}`) : null),
-    section("Your team", [el("ul", { className: "team" }, data.agents.map((agent) => teamCard(agent, data.jobs)))],
+    section("Your team", [el("ul", { className: "team" }, data.agents.map((agent) => teamCard(agent, data)))],
       el("a", { href: "#agents" }, "How trust is earned")),
   ];
 }
@@ -244,9 +253,12 @@ function whatIsHappening(job, data) {
 
 // --- Team -------------------------------------------------------------------------------------------
 
-function teamCard(agent, jobs) {
+const NEEDS_AI = ["document.read", "file.change"];
+
+function teamCard(agent, { jobs, ai }) {
+  const idle = !ai?.model && agent.skills.some((skill) => NEEDS_AI.includes(skill));
   const busy = jobs.some((job) => job.worker.id === agent.id && ["offered", "accepted"].includes(job.state));
-  const now = agent.status === "paused" ? ["Paused", "wait"] : busy ? ["Working now", "good"] : ["Ready", ""];
+  const now = agent.status === "paused" ? ["Paused", "wait"] : busy ? ["Working now", "good"] : [idle ? "Needs an AI model" : "Ready", ""];
   return el("li", { className: "card" },
     el("a", { href: `#agents/${agent.id}` }, agent.name),
     el("p", {}, ROLES[agent.skills.at(-1)] ?? agent.description),

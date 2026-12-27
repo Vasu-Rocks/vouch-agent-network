@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": "vouch/static",
+  "rewrites": [
+    { "source": "/static/:file", "destination": "/:file" },
+    { "source": "/:path(site|copies|status|example|agents|jobs|events|attacks|operator)", "destination": "https://vouch-agent-network.onrender.com/:path" },
+    { "source": "/:path(agents|jobs|operator)/:rest*", "destination": "https://vouch-agent-network.onrender.com/:path/:rest*" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
+      ]
+    }
+  ]
+}

@@ -81,6 +81,21 @@ class Claude:
         return response.parsed_output
 
 
+def find_ollama(http: httpx.Client | None = None) -> str:
+    """The model to use, if Ollama is running on this computer and has it."""
+    http = http or httpx.Client(base_url=OLLAMA_URL, timeout=2, trust_env=False)
+    try:
+        response = http.get("/api/tags")
+        names = [model["name"] for model in response.json()["models"]]
+    except httpx.TransportError as error:
+        raise AIUnavailable("Ollama is not running on this computer") from error
+    except (ValueError, KeyError, TypeError) as error:
+        raise AIUnavailable("Ollama gave an unexpected reply") from error
+    if OLLAMA_MODEL not in names and f"{OLLAMA_MODEL}:latest" not in names:
+        raise AIUnavailable(f"Ollama does not have the model {OLLAMA_MODEL}")
+    return OLLAMA_MODEL
+
+
 class Ollama:
     """A free model on this computer. Smaller than Claude, so it makes more mistakes."""
 

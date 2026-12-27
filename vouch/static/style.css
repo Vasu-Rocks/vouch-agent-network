@@ -239,3 +239,10 @@ select { padding: 8px; border: 1px solid var(--line); border-radius: 6px; backgr
   th, td { padding: 8px; }
   .stopped { flex-wrap: wrap; }
 }
+
+/* Settings */
+#settings .card p, #settings .card label { margin-top: 8px; }
+#settings .card h3 { margin-top: 0; }
+#settings label, #ai-key { display: block; width: 100%; }
+#ai-key { margin-top: 4px; padding: 8px; border: 1px solid var(--muted); border-radius: 6px; }
+#ended p { font-weight: 400; }

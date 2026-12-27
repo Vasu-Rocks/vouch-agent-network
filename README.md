@@ -50,7 +50,8 @@ After this, no internet connection, account or API key is needed.
 | `python run.py attack bad-files` | An agent misuses files and quotes documents falsely |
 | `python run.py attack all` | All four attacks, one after another |
 | `python run.py serve` | Starts the network and dashboard, with agents waiting for work |
-| `python -m pytest` | Runs all 470 tests, in about 3 minutes |
+| `python run.py website` | Starts the public version, where each visitor gets a private copy. See [Put Vouch online](docs/deploy.md) |
+| `python -m pytest` | Runs all 497 tests, in about 3 minutes |
 
 Each run uses a new temporary database, so runs never affect each other. Add `--keep` to `demo` or to a single attack to explore the result in the dashboard. Press Ctrl+C to stop.
 
@@ -113,10 +114,11 @@ Ada    50 -> 51.5
 | Safety tests | Run each attack with one click. It uses a separate copy, so your work is safe |
 | All work | Each request as a chain: who did what, with an arrow for every hand-over. Open a step for the proof and the checks |
 | History | Everything that happened, with reasons |
+| Settings | Choose the AI model: your own Claude API key, Ollama, or none |
 
 **Stop everything** is at the top of every page. Without the private part of the link, the page is read-only.
 
-To try it, run `python run.py serve`, add `examples/reviews.csv` on the Home page and select **Start**. Then pause Ada on the Team page while she is working. With `--ollama`, you can also type what you need.
+To try it, run `python run.py serve`, add `examples/reviews.csv` on the Home page and select **Start**. Then pause Ada on the Team page while she is working. If an AI model is on, you can also type what you need.
 
 ## The attacks
 
@@ -133,14 +135,16 @@ To see a careless checker get caught, run `python run.py attack bad-work --keep`
 
 ## Tasks in your own words
 
-By default, the agents follow ordinary program rules and use no AI model. With `--ollama` or `--claude`, you can type a task in your own words. Files are optional, and can be CSV tables or `.txt` and `.md` documents:
+Without an AI model, the agents follow ordinary program rules and work out facts from tables. With one, you can type a task in your own words. Files are optional, and can be CSV tables or `.txt` and `.md` documents:
 
 ```
 python run.py demo --ollama
 python run.py demo --ollama --task "Count from 1 to 10"
 python run.py demo --ollama --file sales.csv --file policy.md --task "Which shop needs help, and what does our policy allow?"
-python run.py serve --ollama
+python run.py serve
 ```
+
+`serve` uses Ollama by itself if it is running and has the model. You can change the AI model at any time in Settings, or start with `--no-ai`. A Claude key entered there stays in memory only, and is never saved, logged or shown.
 
 | | `--ollama` | `--claude` |
 |---|---|---|

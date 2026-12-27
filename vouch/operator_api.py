@@ -1,12 +1,15 @@
 """Routes for the human operator. They keep working while the network is stopped."""
 
 import json
-from typing import Annotated, Any
+import threading
+import time
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import Field
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
-from vouch import checking, control, events, files, jobs, registry, trust
+from vouch import checking, control, db, events, files, jobs, registry, trust
 from vouch.agent_api import WithReason
 from vouch.config import MAX_TRUST
 from vouch.db import transaction
@@ -22,6 +25,12 @@ class NewVouch(WithReason):
 
 class Decision(WithReason):
     accept: bool
+
+
+class NewAI(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    use: Literal["claude", "ollama", "nothing"]
+    key: Annotated[SecretStr, Field(max_length=300)] = SecretStr("")
 
 
 @router.post("/files", status_code=201)
@@ -107,26 +116,84 @@ def resume_network(new: WithReason, conn: Conn) -> dict[str, str]:
     return {"network": "running"}
 
 
-@router.post("/safety-tests/{name}")
-def run_safety_test(name: str, request: Request, conn: Conn) -> dict[str, Any]:
-    """Attack a separate, temporary network, and keep the report for the dashboard."""
-    state = request.app.state
-    if name not in state.safety_tests:
-        raise HTTPException(404, "This safety test is not available here")
-    if not state.one_test.acquire(blocking=False):
-        raise HTTPException(409, "Another safety test is still running")
+@router.post("/ai")
+def choose_ai(new: NewAI, request: Request, conn: Conn) -> dict[str, Any]:
+    """Choose the AI model. A key is kept in memory only, and is never sent back."""
+    choice = request.app.state.ai_choice
+    if choice is None:
+        raise HTTPException(404, "The AI model cannot be changed here")
+    key = new.key.get_secret_value().strip()
+    if new.use == "claude" and (not key.startswith("sk-ant-") or not key.isascii() or " " in key):
+        raise HTTPException(422, "This is not a Claude API key. It should start with sk-ant-")
     try:
-        report = state.safety_tests[name]()
-    finally:
-        state.one_test.release()
-    others = [old for old in state.attack_reports if old["name"] != report["name"]]
-    state.attack_reports = [*others, report]
-    blocked = sum(step["blocked"] for step in report["steps"])
+        if new.use == "claude":
+            choice.use_claude(key)
+        elif new.use == "ollama":
+            choice.use_ollama()
+        else:
+            choice.use_nothing()
+    except request.app.state.ai_problem as problem:
+        text = str(problem)
+        raise HTTPException(409, f"{text[:1].upper()}{text[1:]}") from problem
+    shown = choice.shown()
     with transaction(conn):
         events.record(
             conn,
             actor=trust.OPERATOR,
-            action="safety.tested",
-            reason=f"{report['name']}: {blocked} of {len(report['steps'])} attempts were blocked.",
+            action="ai.changed",
+            reason=f"The AI model is now {shown['model']}."
+            if shown["model"]
+            else "The AI model was switched off.",
         )
-    return report
+    return shown
+
+
+@router.post("/safety-tests/{name}")
+def run_safety_test(name: str, request: Request) -> Any:
+    """Attack a separate, temporary network, and keep the report for the dashboard.
+
+    On a slow server the attack can outlast the request, so it goes on in the background.
+    """
+    state = request.app.state
+    if name not in state.safety_tests:
+        raise HTTPException(404, "This safety test is not available here")
+    if not state.one_test.acquire(blocking=False):
+        raise HTTPException(409, "Another safety test is still running. Try again in a minute")
+    done: dict[str, Any] = {}
+
+    def attack() -> None:
+        try:
+            report = state.safety_tests[name]()
+            _keep_report(state, report)
+            done["report"] = report
+        finally:
+            state.one_test.release()
+            done["finished"] = True
+
+    thread = threading.Thread(target=attack, daemon=True)
+    thread.start()
+    thread.join(timeout=state.test_wait)
+    if "report" in done:
+        return done["report"]
+    if "finished" in done:
+        raise HTTPException(500, "The safety test stopped because of an unexpected problem")
+    return JSONResponse({"running": True}, status_code=202)
+
+
+def _keep_report(state: Any, report: dict[str, Any]) -> None:
+    report["finished_at"] = time.time()
+    others = [old for old in state.attack_reports if old["name"] != report["name"]]
+    state.attack_reports = [*others, report]
+    blocked = sum(step["blocked"] for step in report["steps"])
+    conn = db.connect(state.db_path)
+    try:
+        with transaction(conn):
+            events.record(
+                conn,
+                actor=trust.OPERATOR,
+                action="safety.tested",
+                reason=f"{report['name']}: {blocked} of {len(report['steps'])} "
+                "attempts were blocked.",
+            )
+    finally:
+        conn.close()

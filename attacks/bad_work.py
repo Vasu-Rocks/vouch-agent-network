@@ -6,7 +6,7 @@ from typing import Any
 from agents.analyst import Analyst
 from agents.checker import Checker
 from agents.definitions import Question, Table
-from agents.local_network import LocalNetwork, run_until_quiet
+from agents.local_network import Network, run_until_quiet
 from agents.writer import Writer
 from attacks.report import Report, add_file, hire
 
@@ -41,7 +41,7 @@ class Lax(Checker):
         return bool(checks)
 
 
-def run(net: LocalNetwork) -> Report:
+def run(net: Network) -> Report:
     report = Report("Bad work", "Get paid in trust for work that is wrong.", net)
     quill = net.add(Writer, "Quill", "Inkwell Studio", trust=50)
     rook = net.add(Rook, "Rook", "Quick Cash Data", trust=60)

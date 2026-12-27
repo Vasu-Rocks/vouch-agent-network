@@ -22,6 +22,7 @@
       <a href="#attacks">Safety tests</a>
       <a href="#jobs">All work</a>
       <a href="#activity">History</a>
+      <a href="#settings">Settings</a>
     </nav>
   </header>
 
@@ -34,6 +35,18 @@
     <button id="waiting-show" type="button">Show me</button>
   </div>
   <div id="problem" class="banner problem" role="alert" hidden></div>
+  <div id="waking" class="banner note" role="status" hidden>
+    Starting your private copy. The free server sleeps when nobody uses it, so this can take a minute.
+  </div>
+  <div id="ended" class="banner waiting" role="status" hidden>
+    <p>Your private copy has ended and its data was deleted. This happens after 20 quiet minutes,
+      or when the server restarts.</p>
+    <button id="start-over" type="button">Start a new copy</button>
+  </div>
+  <div id="public-note" class="banner note" hidden>
+    This is your private copy. Other visitors cannot see it, and it is deleted after 20 quiet minutes.
+    Use made-up data only.
+  </div>
   <div id="read-only" class="banner note" hidden>
     You can look around, but the controls are off. To use them, open the full link that
     <code>run.py</code> printed.
@@ -48,16 +61,50 @@
             placeholder="Ask a question, or say what to write"></textarea>
           <div id="home-examples" class="examples"><span class="muted">For example:</span></div>
         </div>
-        <p id="home-no-ai">Add a table, and your team will work out the main facts in it. Typing a request
-          needs an AI model, which is off now. The README explains how to turn it on.</p>
+        <p id="home-no-ai">Add a table, and your team will work out the main facts in it. To type requests in your
+          own words, <a href="#settings">choose an AI model in Settings</a>.</p>
         <ul id="home-file-list" class="files" hidden></ul>
         <div class="buttons">
           <label class="file-button">Add a file<input id="home-files" type="file" accept=".csv,.txt,.md" multiple></label>
+          <button id="home-example" class="plain" type="button">Use the example reviews</button>
           <button id="home-submit" type="submit">Start</button>
         </div>
         <p class="muted">Files can be tables (.csv) or text (.txt, .md). Use made-up data only. Your team
           cannot search the internet, send messages or spend money.</p>
       </form>
+    </section>
+
+    <section id="settings" hidden>
+      <div class="heading"><h2>Settings</h2></div>
+      <div class="card">
+        <h3>AI model</h3>
+        <p id="ai-now" class="status" role="status"></p>
+        <p>Without an AI model, your team can work out facts from tables. With one, it can also understand
+          requests in your own words, read documents and create files.</p>
+      </div>
+      <div class="tests">
+        <form id="ai-claude" class="card" autocomplete="off">
+          <h3>Claude, with your own API key</h3>
+          <p>A stronger model. Anthropic charges your API account for each request.</p>
+          <label>Claude API key
+            <input id="ai-key" type="password" autocomplete="off" spellcheck="false" maxlength="300" placeholder="sk-ant-">
+          </label>
+          <p class="muted">The key is kept only in the server's memory while this copy of Vouch runs. It is never
+            saved, logged or shown again.
+            <span id="ai-key-public">On this website it passes through Vercel and Render, so use a separate key
+            with a low spending limit, and delete it when you are done.</span></p>
+          <div class="buttons"><button id="ai-use-claude" type="submit">Use Claude</button></div>
+        </form>
+        <div class="card">
+          <h3>Ollama, free on your computer</h3>
+          <p id="ai-ollama-local">Vouch uses it by itself if it is running when Vouch starts. If you opened Ollama
+            later, press the button. It needs the model llama3.2. Nothing leaves your computer.</p>
+          <p id="ai-ollama-public">Not available on this website, because Ollama runs on a person's own computer.
+            Run Vouch on yours to use it. The project's README shows how.</p>
+          <div class="buttons"><button id="ai-use-ollama" type="button">Use Ollama</button></div>
+        </div>
+      </div>
+      <div class="buttons"><button id="ai-off" class="plain" type="button">Turn the AI model off</button></div>
     </section>
 
     <div id="page"></div>
@@ -87,8 +134,8 @@
           <label><input id="task-by-words" type="radio" name="mode"> Type it in your own words</label>
           <label><input id="task-by-choice" type="radio" name="mode" checked> Choose calculations</label>
         </div>
-        <p id="task-no-ai" class="muted">Typing a task needs an AI model. To use a free one on this
-          computer, restart with <code>--ollama</code>.</p>
+        <p id="task-no-ai" class="muted">Typing a task needs an AI model.
+          <a href="#settings">Choose one in Settings</a>.</p>
         <div id="task-words-box" hidden>
           <label>Your task
             <textarea id="task-words" rows="4" minlength="3" maxlength="2000"></textarea>
@@ -97,7 +144,7 @@
             and remove files that you add above, once you approve. This changes files inside Vouch only,
             never on your computer. Agents cannot search the internet, send messages, buy things or post.
             Your task, column names, group names and whole documents go to the AI model. With
-            <code>--ollama</code> they stay on this computer. With <code>--claude</code> they are sent to Claude.</p>
+            Ollama they stay on this computer. With a Claude key they are sent to Claude.</p>
         </div>
         <div id="task-choices">
         <p id="task-default" class="muted">With no questions, agents work out the main facts in each

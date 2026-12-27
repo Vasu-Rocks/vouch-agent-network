@@ -18,6 +18,7 @@ from vouch.job_records import load, public_view
 from vouch.problems import refuse_invalid
 
 STATIC_DIR = Path(__file__).parent / "static"
+EXAMPLE = Path(__file__).parent.parent / "examples" / "reviews.csv"
 
 # The dashboard may only run its own script, even if unsafe text got into the page.
 DASHBOARD_HEADERS = {
@@ -54,12 +55,35 @@ def create_app(
     app.state.attack_reports = []
     app.state.safety_tests = {}  # Name: function that attacks a separate network. Set by run.py.
     app.state.one_test = threading.Lock()
+    app.state.test_wait = 60  # Seconds before a slow safety test goes on in the background.
+    app.state.ai_choice = None  # Lets a person choose an AI model. Set by offer_ai.
+    app.state.ai_problem = ()
 
     app.mount("/static", FreshFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/", include_in_schema=False)
     def dashboard() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html", headers=DASHBOARD_HEADERS)
+
+    @app.get("/site")
+    def about_this_site() -> dict[str, bool]:
+        """Tells the dashboard whether visitors get their own copy. See website.py."""
+        return {"public": False}
+
+    @app.get("/status")
+    def status(conn: Conn) -> dict[str, Any]:
+        """A small answer that changes when anything else does, so pages can ask it often."""
+        choice = app.state.ai_choice
+        return {
+            "last_event": conn.execute("SELECT MAX(id) FROM events").fetchone()[0],
+            "tested_at": max((r.get("finished_at", 0) for r in app.state.attack_reports), default=0),
+            "ai": choice.shown() if choice else None,
+        }
+
+    @app.get("/example")
+    def example_file() -> dict[str, str]:
+        """Made-up reviews, for people who have no file to try."""
+        return {"name": EXAMPLE.name, "content": EXAMPLE.read_text(encoding="utf-8")}
 
     @app.get("/attacks")
     def list_attacks() -> list[dict[str, Any]]:

@@ -87,7 +87,9 @@ Requested by the user on 27 Dec, before the report. Design: [task_workflow.md](t
 - [x] Create the public GitHub repository: https://github.com/Vasu-Rocks/vouch-agent-network
 - [ ] User records the demo video and gets a link that opens without signing in
 - [ ] User prepares their resume as PDF or DOCX
-- [ ] Decide whether to host a live version
+- [x] Decide whether to host a live version: yes, with the dashboard on Vercel and the server on Render
+- [x] Build the public version: private copies, limits, and a Settings page for the AI model
+- [ ] Deploy it by following `docs/deploy.md` (needs the user's accounts), then add the link to the README
 - [ ] Open every link in a private browser window
 - [ ] Check that no keys, tokens or personal details are included
 - [ ] Practise explaining the code and making a small change
@@ -136,7 +138,6 @@ Do not publish the resume, keys, tokens, databases or the `1/` folder in the rep
 
 ## Open questions
 
-- Should we host a live version? It is optional, and needs a safe public mode because the server is local only.
 
 ## AI log
 
@@ -181,3 +182,5 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 28 Dec | Showing all work | It was a flat list of jobs, so nobody could see who passed work to whom. The user said it was hard to follow | Each request is now a chain with an arrow for every hand-over (`chain.js`), built from the activity log |
 | 28 Dec | Building the chain | It said a careless checker "checked it and agreed", although the checker had missed the planted mistake | It now says that the check did not count. Found by running the bad-work attack |
 | 28 Dec | Testing the fourth attack | The test expected the careless checker to be caught every time, but checkers are picked at random, so it failed in about 1 run of 9 | Traced the cause and corrected the test. The network had acted correctly |
+| 28 Dec | Planning the live version | A read-only page would have been easier, but judges could not have tried anything | The user chose a full version. Each visitor now gets a private copy (`website.py`) |
+| 28 Dec | Testing the API key setting | The test expected the key in a different request header from the one the Claude package uses | Looked at the real request, which goes only to Anthropic's address, and corrected the test |
