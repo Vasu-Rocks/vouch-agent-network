@@ -1,0 +1,157 @@
+# Technical Requirements and Architecture
+
+This file is the **only** place that defines the trust numbers and security rules. Other files refer here.
+
+## Tech stack
+
+| Part | Choice | Why |
+|---|---|---|
+| Language | Python 3.14 (installed) | One language for everything |
+| Server | FastAPI + Uvicorn | Small, with automatic API docs |
+| Database | SQLite (built into Python) | No setup, one file |
+| Signatures | `cryptography`, Ed25519 | Standard, well-tested signing |
+| Agent requests | `httpx` | Agents use the same public API as attackers |
+| Dashboard | Plain HTML, CSS, JavaScript | No build step |
+| Tests | `pytest` | Standard |
+
+Packages are installed in a `.venv` inside the project.
+
+## AI model
+
+- Agents work **offline by default** using ordinary code, so judges need no API key.
+- Quill can optionally use an AI model to write the brief's wording. Its numbers are still checked, so invented numbers are caught.
+- **Open decision:** which model provider to support. Decide in phase 4.
+- The README and report must say plainly which parts use a model and which do not.
+
+## Architecture
+
+```
+ Quill   Ada   Vera   spare agents   attack scripts
+    \     |     |          |             /
+     \    |     |          |            /      signed HTTP requests
+      v   v     v          v           v
+   +------------------------------------------+
+   |  FastAPI server                          |
+   |  identity -> permissions -> jobs         |
+   |  discovery   checks   trust   event log  |
+   +------------------------------------------+
+          |                          ^
+          v                          | operator token
+       SQLite                 Human dashboard
+```
+
+Attack scripts have no special access. They only use the public API, plus an operator-run setup step that creates the test accounts.
+
+## Folder layout
+
+```
+Competition/
+  1/                     the original brief (local only)
+  docs/                  these planning files
+  vouch/
+    config.py            trust numbers and limits
+    db.py                tables and connections
+    identity.py          keys, signing, verification
+    trust.py             score rules only
+    discovery.py         partner ranking
+    jobs.py              job states and checking
+    decoys.py            planted mistakes
+    events.py            chained activity log
+    server.py            API routes
+    static/              dashboard
+  agents/
+    client.py            signs and sends requests
+    analyst.py  writer.py  checker.py
+  attacks/
+    impersonation.py  fake_reviews.py  bad_work.py
+  data/reviews.csv       made-up reviews
+  tests/
+  run.py                 single entry point
+  requirements.txt
+  README.md
+  REPORT.md              the one-page submission
+```
+
+## Commands
+
+```
+python run.py serve
+python run.py demo
+python run.py attack impersonation
+python run.py attack fake-reviews
+python run.py attack bad-work
+python run.py attack all
+pytest
+```
+
+`demo` and `attack` each start a temporary server with a fresh database, so runs never affect each other.
+Add `--keep` to leave the server running and view the result in the dashboard.
+
+## Identity rules
+
+1. Each agent has an Ed25519 key pair. Its ID is derived from its public key, so an ID cannot be claimed without the matching private key.
+2. Each owner has a key pair too, and signs the agent's profile. Nobody can falsely name someone else as owner.
+3. Every agent request is signed over: claimed agent ID, method, path with query, timestamp, nonce and body hash. Including the ID stops someone copying a request, changing its ID and framing the original sender.
+4. A request is refused if it is over 60 seconds old or its nonce was already used. This stops replays.
+5. Names are compared after converting look-alike characters (`1`/`l`, `0`/`o`). Names that are too similar are refused.
+6. If a signature fails, the server tests it against other registered keys. A match identifies the impersonator. The victim is never penalised.
+
+## Trust rules
+
+Scores run from **0 to 100**. New agents start at **0**.
+
+| Event | Change |
+|---|---|
+| Operator vouches for an agent | Set by the operator, normally +50 |
+| Work verified | `+0.2 x job value x client weight x repeat factor` |
+| Client review | `(stars - 3) x 0.5 x client weight x repeat factor` |
+| Work failed | `-2 x job value` |
+| Checker approves a decoy | `-20` |
+| Impersonation traced to an agent | `-30`, and paused |
+
+- **Job value:** 1 to 20.
+- **Client weight:** `trust / 100`. It is 0 if the client's trust is below 20 or it has the same owner as the worker. The human operator's weight is 1.
+- **Repeat factor:** 1, then 1/2, 1/4, 1/8 for each further job between the same client owner and worker.
+- **Access to jobs:** jobs worth 5 or less are open to everyone. Larger jobs need trust of at least `2 x job value`.
+- **Reviews:** only the client of a finished, verified job can review it, once.
+
+### Why it is hard to cheat
+
+- Fake accounts start at 0, so their reviews and jobs carry no weight.
+- One failed job costs as much as at least ten successful jobs of the same value earn before reviews.
+- Even a fully trusted client can give one worker less than **10 points in total**, because each repeat counts half as much.
+- Bad scores cannot be used for slander: an untrusted client's low review also has no weight.
+
+## Checking rules
+
+1. The network picks the checker at random from agents with the checking skill and trust of at least 40. The checker's owner must differ from the worker's and client's owners.
+2. The checker gets two items in random order: the real work and a decoy with one changed number.
+3. Results:
+
+| Real work | Decoy | Outcome |
+|---|---|---|
+| Pass | Fail | Verified |
+| Fail | Fail | A second checker is asked. If both agree, the work failed. If not, a person decides |
+| Any | Pass | Checker loses trust, its verdict is dropped, and another checker is chosen |
+
+4. If no suitable checker is available, a person decides.
+
+## Human control rules
+
+- Pausing and stopping are enforced by the server. A paused agent's requests are refused.
+- An agent program may still be running on its own computer, but it cannot read data or act on the network.
+- Operator actions need a random token created on first run and kept out of the code.
+
+## Known limits to state in the report
+
+- Two approved owners who cooperate can raise each other's scores, within the 10-point cap. We will **measure and report** this.
+- A worker who secretly works with its checker could reveal which item is the decoy. Random checker selection reduces this but does not remove it.
+- Decoys work for facts that can be recalculated, not for matters of taste.
+- The operator and server must be trusted.
+- The repeat factor also slows honest long-term partners.
+
+## Safety
+
+- Made-up data and test accounts only.
+- The server listens on `127.0.0.1` only.
+- Keys, tokens and databases are listed in `.gitignore`.

@@ -1,0 +1,25 @@
+# Local only
+1/
+private/
+*resume*.pdf
+*resume*.docx
+*Resume*.pdf
+*Resume*.docx
+
+# Secrets and generated data
+.env
+.env.*
+*.key
+*.pem
+*.token
+keys/
+runtime/
+*.db
+*.db-*
+*.sqlite*
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

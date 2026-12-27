@@ -1,0 +1,129 @@
+# Implementation Plan
+
+## Start here after a context reset
+
+1. Read this file, then [prd.md](prd.md) and [trd.md](trd.md).
+2. Read the others when needed: [backend_schema.md](backend_schema.md), [app_flow.md](app_flow.md), [design.md](design.md).
+3. Continue from **Current status** below.
+
+**How we work:** one phase at a time. At the end of each phase, show the result, update this file and get the user's approval before starting the next.
+
+## Current status
+
+| | |
+|---|---|
+| Project | Dumroo Hackathon, Problem 2 |
+| Deadline | 28 Dec 2026, 7:00 PM IST |
+| Done | Phase 0 files written, waiting for user approval |
+| Next | Phase 1, after approval |
+| Code written | None |
+| Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
+
+## Phases
+
+### Phase 0: Planning
+- [x] Write the six planning files
+- [ ] User approves the design
+
+### Phase 1: Identity and storage
+- [ ] Create `.venv`, `requirements.txt` and `.gitignore`
+- [ ] Build `config.py`, `db.py`, `identity.py` and `events.py`
+- [ ] Register owners and agents, with signed requests
+
+**Done when:** tests show that valid requests pass, while forged, replayed, expired and look-alike ones are refused. A copied request with a changed ID must not penalise its original sender.
+
+### Phase 2: Trust and discovery
+- [ ] Build `trust.py` and `discovery.py`
+- [ ] Show receipts and ranking reasons
+
+**Done when:** tests cover every trust rule in `trd.md`, including the limit on repeated jobs.
+
+### Phase 3: Jobs, checks and human control
+- [ ] Build `jobs.py`, `decoys.py` and the remaining routes
+- [ ] Add pause, cancel, stop and human decisions
+
+**Done when:** tests cover each job state, each checking outcome and stopping in the middle of a job.
+
+### Phase 4: Three working agents
+- [ ] Create the made-up review data
+- [ ] Build Ada, Quill, Vera and the spare agents
+- [ ] Choose the optional AI model provider with the user
+- [ ] Add `python run.py demo`
+
+**Done when:** one command completes the task offline and prints the brief and trust changes.
+
+### Phase 5: Three attacks
+- [ ] Build each attack and its command
+- [ ] Measure the two-owner cooperation limit
+- [ ] Record the real results
+
+**Done when:** each attack runs separately and reports what was tried, the response and trust before and after.
+
+### Phase 6: Dashboard
+- [ ] Build the four tabs and all controls
+
+**Done when:** every journey in `app_flow.md` works in a browser.
+
+### Phase 7: Submission
+- [ ] Write `README.md` and test it from a fresh install
+- [ ] Write the one-page `REPORT.md`, including the AI log, and export it as the proposal PDF
+- [x] Create the public GitHub repository: https://github.com/Vasu-Rocks/vouch-agent-network
+- [ ] User records the demo video and gets a link that opens without signing in
+- [ ] User prepares their resume as PDF or DOCX
+- [ ] Decide whether to host a live version
+- [ ] Open every link in a private browser window
+- [ ] Check that no keys, tokens or personal details are included
+- [ ] Practise explaining the code and making a small change
+- [ ] User submits through their private link
+
+## Submission form
+
+Confirmed by the user on 27 Dec.
+
+| Field | Required? | Our item |
+|---|---|---|
+| GitHub repository | Yes, public URL | Code, README and tests |
+| Demo video | Yes, shareable link | Teamwork, all three attacks and the stop button |
+| Proposal | Yes, PDF or DOCX up to 5 MB | One-page report with attack results and AI log |
+| Resume | Yes, PDF or DOCX up to 5 MB | Provided by the user |
+| Notes | Optional | Short run instructions. No passwords or keys |
+| Live project | Optional | Decide in phase 7 |
+
+The form marks only Notes and Live project as optional, so the rest are treated as required.
+
+Do not publish the resume, keys, tokens, databases or the `1/` folder in the repository.
+
+## Time checkpoints
+
+| By (28 Dec, IST) | Should be finished |
+|---|---|
+| 2:00 AM | Phases 1 to 3 |
+| 11:00 AM | Phases 4 and 5 |
+| 2:00 PM | Phase 6 |
+| 5:00 PM | Phase 7, ready to submit |
+| 7:00 PM | Deadline |
+
+**If we fall behind, cut in this order:** the optional AI model, the Attacks tab, then dashboard styling. Never cut the three attacks, the stop control, tests or the report.
+
+## Decisions
+
+| Decision | Reason |
+|---|---|
+| Problem 2 instead of Problem 3 | The user wants a project to show companies |
+| Agents work offline by default | The demo cannot fail because of a key or connection |
+| Trust comes from receipts | Every score can be explained |
+| Attacks use the public API | Proves the defences are real |
+
+## Open questions
+
+- Which AI model provider should be optional, if any?
+- Should we host a live version? It is optional, and needs a safe public mode because the server is local only.
+
+## AI log
+
+Add entries as they happen. The report needs real examples, not ones remembered at the end.
+
+| Date | Used AI for | What it got wrong | What we changed or rejected |
+|---|---|---|---|
+| 27 Dec | Comparing the problems and drafting these files | It recommended Problem 3 | The user chose Problem 2 for its portfolio value |
+| 27 Dec | Designing the signing rules | The first draft did not sign the claimed agent ID, so an innocent agent could be blamed for impersonation | Added the ID to the signed content. Phase 1 needs a test for it |
