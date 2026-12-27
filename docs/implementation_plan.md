@@ -15,7 +15,7 @@
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
 | Done | Phases 0 to 6. All 226 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
-| Next | Phase 7: the one-page report, after approval. Also one real `--claude` run once the user has API access |
+| Next | User approval of `docs/task_workflow.md` (any task, with outside data), then its step 1. The report comes after that. Also one real `--claude` run once the user has API access |
 | Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/`. Working agents in `agents/`. Attacks in `attacks/`, with results in `docs/attack_results.md`. Demo in `run.py` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
 
@@ -68,6 +68,14 @@
 - [x] Build the four tabs and all controls (`vouch/static/`)
 
 **Done when:** every journey in `app_flow.md` works in a browser.
+
+### Phase 6b: Any task, with outside data
+Requested by the user on 27 Dec, before the report. Design: [task_workflow.md](task_workflow.md).
+- [ ] User approves the workflow
+- [ ] Step 1: Outside data
+- [ ] Step 2: Task form
+- [ ] Step 3: Free typing with Claude
+- [ ] Step 4: Recheck everything
 
 ### Phase 7: Submission
 - [x] Write `README.md` and test it from a fresh install (Python 3.12 and 3.14 on Windows)
@@ -146,3 +154,4 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 27 Dec | Building the dashboard | The agents finished a job in about a second, so nobody could have used Pause during a demo | Agents now wait 1.5 seconds between steps while the dashboard is open |
 | 27 Dec | Trying the dashboard in a browser | Cancelling Quill's job left Ada's part running, and she still earned trust for it | Cancelling a job now cancels its unfinished parts too |
 | 27 Dec | Writing the README | It said the tests take one to two minutes, but a clean install took about two and a half | Measured it and corrected the text |
+| 27 Dec | Choosing the task | The AI tied the agents and data to one example task, so the system looked like a small script | The user asked for any task with outside data. Redesigned the workflow before more code |
