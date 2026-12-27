@@ -3,6 +3,8 @@
     python run.py demo           three agents complete one task
     python run.py demo --keep    the same, then keep the server open
     python run.py serve          start the network with agents waiting for work
+
+Add --claude to let Quill write with Claude. This uses your Claude API account.
 """
 
 import argparse
@@ -10,6 +12,7 @@ import time
 
 from agents.analyst import Analyst
 from agents.checker import Checker
+from agents.claude_writer import ClaudeWriter
 from agents.client import Agent
 from agents.local_network import LocalNetwork, run_agents, run_until_quiet
 from agents.writer import Writer
@@ -17,10 +20,10 @@ from agents.writer import Writer
 DEFAULT_PORT = 8000
 
 
-def add_team(net: LocalNetwork) -> list[Agent]:
+def add_team(net: LocalNetwork, use_claude: bool) -> list[Agent]:
     """The three working agents, and Ben, so that Quill has a real choice to make."""
     return [
-        net.add(Writer, "Quill", "Inkwell Studio", trust=50),
+        net.add(ClaudeWriter if use_claude else Writer, "Quill", "Inkwell Studio", trust=50),
         net.add(Analyst, "Ada", "Northwind Labs", trust=50),
         net.add(Checker, "Vera", "Plumb Line Audits", trust=50),
         net.add(Analyst, "Ben", "Harbour Data", trust=45),
@@ -46,8 +49,8 @@ def show_checks(net: LocalNetwork) -> None:
             print(f"{job['worker']['name']}'s work, {copy}: {check['verdict']}. {check['reason']}")
 
 
-def demo(net: LocalNetwork) -> list[Agent]:
-    team = add_team(net)
+def demo(net: LocalNetwork, use_claude: bool) -> list[Agent]:
+    team = add_team(net, use_claude)
     before = {agent.name: net.trust(agent) for agent in team}
     last_event = net.log()["events"][0]["id"]
 
@@ -90,11 +93,15 @@ def main() -> None:
     serve_command = commands.add_parser("serve", help="start the network and wait for work")
     for command in (demo_command, serve_command):
         command.add_argument("--port", type=int, default=DEFAULT_PORT)
+        command.add_argument(
+            "--claude", action="store_true", help="let Quill write with Claude (uses your account)"
+        )
     args = parser.parse_args()
 
     stays_open = args.command == "serve" or args.keep
     with LocalNetwork(args.port if stays_open else 0) as net:
-        agents = demo(net) if args.command == "demo" else add_team(net)
+        start = demo if args.command == "demo" else add_team
+        agents = start(net, args.claude)
         if stays_open:
             keep_running(net, agents)
 

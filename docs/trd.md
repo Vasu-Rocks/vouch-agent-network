@@ -10,6 +10,7 @@ This file is the **only** place that defines the trust numbers and security rule
 | Server | FastAPI + Uvicorn | Small, with automatic API docs |
 | Database | SQLite (built into Python) | No setup, one file |
 | Signatures | `cryptography`, Ed25519 | Standard, well-tested signing |
+| AI model (optional) | `anthropic`, Claude's official package | Used only with `--claude` |
 | Agent requests | `httpx` | Agents use the same public API as attackers |
 | Dashboard | Plain HTML, CSS, JavaScript | No build step |
 | Tests | `pytest` | Standard |
@@ -19,9 +20,11 @@ Packages are installed in a `.venv` inside the project.
 ## AI model
 
 - Agents work **offline by default** using ordinary code, so judges need no API key.
-- Quill can optionally use an AI model to write the brief's wording. Its numbers are still checked, so invented numbers are caught.
-- **Open decision:** which model provider to support. Decide in phase 4.
-- The README and report must say plainly which parts use a model and which do not.
+- With `--claude`, Quill asks Claude (`claude-opus-5-6`) to write the brief's wording. This uses the user's own Claude API account.
+- Claude receives only the checked facts, never the raw reviews. It chooses words, not numbers.
+- Quill proofreads the reply. If it contains an unsupported number, or Claude is unavailable, Quill uses its own template and says why in the activity log.
+- The network does not rely on that proofreading. Vera still checks every number, and a test proves an invented one is rejected.
+- Quill's hiring and Ada's and Vera's work use ordinary code. The README and report must say so.
 
 ## Architecture
 
@@ -74,6 +77,7 @@ Competition/
     analyst.py           Ada: calculates in Python
     checker.py           Vera: recalculates in SQL
     writer.py            Quill: hires and writes
+    claude_writer.py     Quill with Claude choosing the words
     local_network.py     starts a private server and runs the agents
   scripts/
     make_reviews.py      creates the made-up data

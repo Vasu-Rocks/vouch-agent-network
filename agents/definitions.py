@@ -11,6 +11,8 @@ Filters (any combination)
     theme              the text contains one of the theme's phrases, in any case
 """
 
+import re
+
 METRICS = ("review_count", "average_rating", "low_rating_count")
 LOW_RATING = 2
 
@@ -24,6 +26,12 @@ THEMES = {
 # Work must state these for all reviews. Otherwise an agent could submit one
 # true but useless claim and be paid in trust for it.
 REQUIRED_METRICS = METRICS
+
+
+def unsupported_numbers(text: str, claims: list[dict]) -> list[str]:
+    """Numbers in the text that no claim supports."""
+    known = {str(claim["value"]) for claim in claims}
+    return [number for number in re.findall(r"\d+(?:\.\d+)?", text) if number not in known]
 
 
 def describe(claim: dict) -> str:

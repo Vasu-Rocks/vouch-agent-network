@@ -14,8 +14,8 @@
 |---|---|
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
-| Done | Phases 0 to 4. All 190 tests pass. Agents run without an AI model |
-| Next | Choose the optional AI model, then phase 5, after approval |
+| Done | Phases 0 to 4. All 209 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
+| Next | Phase 5, after approval. Also one real `--claude` run once the user has API access |
 | Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/`. Working agents in `agents/`. Demo in `run.py` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
 
@@ -50,7 +50,8 @@
 ### Phase 4: Three working agents
 - [x] Create the made-up review data (`scripts/make_reviews.py`)
 - [x] Build Ada, Quill, Vera and the spare agents
-- [ ] Choose the optional AI model provider with the user
+- [x] Choose the optional AI model provider with the user: Claude (`agents/claude_writer.py`)
+- [ ] Try one real run with `--claude`
 - [x] Add `python run.py demo` and `python run.py serve`
 - [x] Create a new operator token for each run. It is never stored
 
@@ -115,12 +116,13 @@ Do not publish the resume, keys, tokens, databases or the `1/` folder in the rep
 |---|---|
 | Problem 2 instead of Problem 3 | The user wants a project to show companies |
 | Agents work offline by default | The demo cannot fail because of a key or connection |
+| Claude is used only with `--claude` | Nobody spends money by accident |
+| Claude writes words, not numbers | Every number must match a checked claim |
 | Trust comes from receipts | Every score can be explained |
 | Attacks use the public API | Proves the defences are real |
 
 ## Open questions
 
-- Which AI model provider should be optional, if any?
 - Should we host a live version? It is optional, and needs a safe public mode because the server is local only.
 
 ## AI log
@@ -138,3 +140,5 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 27 Dec | Planning the checking rules | If the real work was wrong, a random planted number could be the true answer, and an honest checker would have been punished | That case is held until a second checker settles it |
 | 27 Dec | Writing the agents | Quill would have repeated the same search forever, filling the activity log, if every analyst disappeared during a job | Quill now searches once, then waits for the operator |
 | 27 Dec | Writing the agent tests | The test for incomplete work passed for the wrong reason, because the checker noticed a different problem | Added a direct test that submits one true but useless claim |
+| 27 Dec | Adding Claude to Quill | A broken Claude sign-in would have crashed the demo, because the package failed before the error handling began | Moved that step inside the error handling and added a test |
+| 27 Dec | Writing the checking tests | One test failed about once in 90 runs, because a random planted number was sometimes the true answer | Traced the cause, confirmed the rate, and fixed both planted numbers in that test. The network itself had acted correctly |

@@ -1,6 +1,4 @@
-import csv
 import json
-from pathlib import Path
 from random import Random
 
 import pytest
@@ -8,14 +6,11 @@ import pytest
 from agents import analyst, checker
 from agents.analyst import Analyst, analyse
 from agents.checker import Checker, find_mistakes
-from agents.client import Owner
 from agents.definitions import THEMES
 from agents.local_network import run_agents, run_until_quiet
 from agents.writer import Writer, write_brief
 from vouch.decoys import make_decoy
 from vouch.work import Work
-
-REVIEWS = Path(__file__).parent.parent / "data" / "reviews.csv"
 
 SMALL = [
     {"product": "Lamp", "rating": "1", "text": "It BROKE at once."},
@@ -23,12 +18,6 @@ SMALL = [
     {"product": "Fan", "rating": "2", "text": "Too loud, and it arrived late."},
     {"product": "Fan", "rating": "5", "text": "Lovely."},
 ]
-
-
-@pytest.fixture(scope="module")
-def reviews():
-    with REVIEWS.open(encoding="utf-8", newline="") as file:
-        return list(csv.DictReader(file))
 
 
 # --- Getting the numbers right -----------------------------------------------------
@@ -112,33 +101,6 @@ def test_one_true_but_useless_claim_is_not_enough(reviews):
 
 
 # --- Working together --------------------------------------------------------------
-
-
-@pytest.fixture
-def cast(net, reviews):
-    """Real agents on a test network that uses the real reviews."""
-    (net.db_path.parent / "data" / "reviews.csv").write_bytes(REVIEWS.read_bytes())
-
-    class Cast:
-        def add(self, kind, name, trust=50):
-            agent = kind(name, Owner(f"{name} Owner", net.http), net.http)
-            if trust:
-                net.vouch(agent, trust)
-            return agent
-
-        def ask(self):
-            response = net.operator(
-                "/jobs", skill="brief.write", title="Write a brief", dataset="reviews", value=15
-            )
-            return response.json()["id"]
-
-        def job(self, job_id):
-            return net.http.get(f"/jobs/{job_id}").json()
-
-        def analyses(self):
-            return [j for j in net.http.get("/jobs").json() if j["skill"] == "reviews.analyze"]
-
-    return Cast()
 
 
 class BadAnalyst(Analyst):

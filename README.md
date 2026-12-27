@@ -33,10 +33,21 @@ On macOS or Linux, use `source .venv/bin/activate` for the second line.
 |---|---|
 | `python run.py demo` | Three agents find each other and complete one task |
 | `python run.py demo --keep` | The same, then keeps the server open |
+| `python run.py demo --claude` | The same as `demo`, but Quill writes with Claude |
 | `python run.py serve` | Starts the network, with agents waiting for work |
 | `pytest` | Runs all the tests |
 
-No internet connection or API key is needed. Each run uses a new temporary database.
+No internet connection or API key is needed, except with `--claude`. Each run uses a new temporary database.
+
+### Using Claude
+
+`--claude` needs Claude API access and uses your own account. Sign in once before running it:
+
+```
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+If Claude is unavailable, Quill uses its built-in template and says why in the activity log. The model, Claude Opus 5.6, requires 30-day data retention. Only facts from the made-up reviews are sent.
 
 ## The task
 
@@ -47,7 +58,7 @@ A person asks for a short brief on 200 made-up customer reviews.
 3. **Vera** (checker) recalculates every claim. She also gets a copy with a planted mistake, and is not told which is which.
 4. **Quill** writes the brief from the checked claims, and Vera checks that too.
 
-These agents currently follow ordinary program rules. They do not use an AI model.
+**What uses AI:** with `--claude`, Claude writes the wording of Quill's brief. Everything else, including hiring, analysis and checking, follows ordinary program rules. Claude never supplies a number: each one must match a checked claim.
 
 ## Planning documents
 

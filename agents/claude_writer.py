@@ -1,0 +1,87 @@
+"""Lets Quill write with Claude, using only facts that were already checked.
+
+Claude chooses the words, not the numbers. Quill proofreads the reply, and the
+network's checker still recalculates everything afterwards.
+"""
+
+from typing import Any
+
+import anthropic
+
+from agents.definitions import describe, unsupported_numbers
+from agents.writer import Writer
+
+MODEL = "claude-opus-5-6"
+MAX_CHARACTERS = 2000
+
+INSTRUCTIONS = """\
+You write short briefs for a product team, from facts that were already checked.
+
+- Write 80 to 120 words of plain text in short paragraphs, with no headings or lists.
+- Say what matters most first, and end with one suggested next step.
+- Use only the facts given. Do not guess at causes or add outside knowledge.
+- Copy each number exactly as given, in digits. Do not calculate new numbers, such as
+  percentages, totals or differences.
+- Reply with the brief only."""
+
+
+class ClaudeUnavailable(Exception):
+    """Claude did not give a usable brief. The message says why."""
+
+
+def ask_claude(claims: list[dict], client: anthropic.Anthropic | None = None) -> str:
+    """Return a brief written by Claude, or raise ClaudeUnavailable."""
+    facts = "\n".join(f"- {describe(claim)}: {claim['value']}" for claim in claims)
+    try:
+        # Finds ANTHROPIC_API_KEY or an `ant auth login` sign-in by itself.
+        client = client or anthropic.Anthropic(timeout=60, max_retries=1)
+        response = client.messages.create(
+            model=MODEL,
+            max_tokens=16000,
+            output_config={"effort": "low"},  # A short, simple piece of writing.
+            system=INSTRUCTIONS,
+            messages=[{"role": "user", "content": f"Facts from customer reviews:\n{facts}"}],
+        )
+    except TypeError as error:
+        # The SDK raises this when it finds no key and no sign-in.
+        if "authentication" not in str(error):
+            raise
+        raise ClaudeUnavailable("no Claude API key or sign-in was found") from error
+    except anthropic.CredentialsError as error:
+        raise ClaudeUnavailable("the saved Claude sign-in is missing or has ended") from error
+    except anthropic.AuthenticationError as error:
+        raise ClaudeUnavailable("the Claude API key or sign-in was refused") from error
+    except anthropic.RateLimitError as error:
+        raise ClaudeUnavailable("the Claude rate limit was reached") from error
+    except anthropic.APIStatusError as error:
+        raise ClaudeUnavailable(f"the Claude API returned error {error.status_code}") from error
+    except anthropic.APIConnectionError as error:
+        raise ClaudeUnavailable("the Claude API could not be reached") from error
+
+    if response.stop_reason != "end_turn":
+        raise ClaudeUnavailable(f"Claude stopped early ({response.stop_reason})")
+    text = "".join(block.text for block in response.content if block.type == "text").strip()
+    if not text or len(text) > MAX_CHARACTERS:
+        raise ClaudeUnavailable("Claude's reply was empty or too long")
+    invented = unsupported_numbers(text, claims)
+    if invented:
+        raise ClaudeUnavailable(f"Claude used a number that is not in the facts ({invented[0]})")
+    return text
+
+
+class ClaudeWriter(Writer):
+    description = "Leads a request, and uses Claude to write a brief from checked facts."
+
+    def __init__(self, *args: Any, client: anthropic.Anthropic | None = None) -> None:
+        super().__init__(*args)
+        self.client = client  # Tests pass their own. Otherwise one is made when needed.
+
+    def compose(self, claims: list[dict]) -> tuple[dict, str]:
+        try:
+            text = ask_claude(claims, self.client)
+        except ClaudeUnavailable as problem:
+            work, _ = super().compose(claims)
+            return work, f"I used my own template, because {problem}."
+        return {"text": text, "claims": claims}, (
+            f"Claude ({MODEL}) wrote the words, using {len(claims)} checked claims."
+        )

@@ -57,6 +57,11 @@ class Writer(Agent):
         mine = [j for j in jobs if j["worker"]["id"] == self.id and j["state"] == "accepted"]
         return any(self._continue(job, jobs) for job in mine)
 
+    def compose(self, claims: list[dict]) -> tuple[dict, str]:
+        """Return the finished work, and a sentence on how it was written."""
+        work = write_brief(claims)
+        return work, f"I wrote the brief from {len(work['claims'])} checked claims."
+
     def _find_analyst(self) -> dict[str, Any] | None:
         path = f"/discover?skill=reviews.analyze&value={ANALYSIS_VALUE}"
         candidates = self.get(path)["candidates"]
@@ -83,8 +88,7 @@ class Writer(Agent):
             name = latest["worker"]["name"]
             review = {"stars": 5, "comment": f"{name}'s claims were checked and easy to use."}
             self.post(f"/jobs/{latest['id']}/review", review)
-        work = write_brief(latest["result"]["claims"])
-        reason = f"I wrote the brief from {len(work['claims'])} checked claims."
+        work, reason = self.compose(latest["result"]["claims"])
         self.post(f"/jobs/{job['id']}/submit", {"work": work, "reason": reason})
         return True
 

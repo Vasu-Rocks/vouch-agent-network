@@ -1,18 +1,22 @@
 """Shared test helpers. Everything goes through the public API, as an attacker would."""
 
+import csv
 import json
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 
+from agents.client import Owner
 from tests.team import Team
 from vouch import db, identity, trust
 from vouch.server import create_app
 
 OPERATOR_TOKEN = "test-operator-token"
+REVIEWS = Path(__file__).parent.parent / "data" / "reviews.csv"
 
 
 @dataclass
@@ -139,3 +143,36 @@ def mallory(net):
 @pytest.fixture
 def team(net):
     return Team(net)
+
+
+@pytest.fixture(scope="session")
+def reviews():
+    with REVIEWS.open(encoding="utf-8", newline="") as file:
+        return list(csv.DictReader(file))
+
+
+@pytest.fixture
+def cast(net):
+    """Real agents on a test network that uses the real reviews."""
+    (net.db_path.parent / "data" / "reviews.csv").write_bytes(REVIEWS.read_bytes())
+
+    class Cast:
+        def add(self, kind, name, trust=50):
+            agent = kind(name, Owner(f"{name} Owner", net.http), net.http)
+            if trust:
+                net.vouch(agent, trust)
+            return agent
+
+        def ask(self):
+            response = net.operator(
+                "/jobs", skill="brief.write", title="Write a brief", dataset="reviews", value=15
+            )
+            return response.json()["id"]
+
+        def job(self, job_id):
+            return net.http.get(f"/jobs/{job_id}").json()
+
+        def analyses(self):
+            return [j for j in net.http.get("/jobs").json() if j["skill"] == "reviews.analyze"]
+
+    return Cast()

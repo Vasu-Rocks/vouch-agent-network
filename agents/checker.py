@@ -4,12 +4,11 @@ This uses SQL on purpose. The analyst uses Python, so one bug is unlikely to
 make both of them agree on a wrong answer.
 """
 
-import re
 import sqlite3
 from collections.abc import Sequence
 
 from agents.client import Agent
-from agents.definitions import LOW_RATING, REQUIRED_METRICS, THEMES
+from agents.definitions import LOW_RATING, REQUIRED_METRICS, THEMES, unsupported_numbers
 
 TEXT = "text"
 
@@ -68,8 +67,7 @@ def find_mistakes(rows: Sequence[dict[str, str]], work: dict) -> dict[str, str]:
     missing = [metric for metric in REQUIRED_METRICS if metric not in stated]
     if missing:
         mistakes[TEXT] = f"missing {', '.join(missing)}"
-    known = {str(claim["value"]) for claim in work["claims"]}
-    unsupported = [n for n in re.findall(r"\d+(?:\.\d+)?", work["text"]) if n not in known]
+    unsupported = unsupported_numbers(work["text"], work["claims"])
     if unsupported:
         mistakes[TEXT] = f"no claim supports the number {unsupported[0]} in the text"
     return mistakes

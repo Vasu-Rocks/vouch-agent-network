@@ -77,9 +77,13 @@ def test_one_checker_cannot_fail_good_work_alone(net, team):
 def test_honest_checker_is_safe_if_the_decoy_is_right_by_chance(net, team, monkeypatch):
     """The work is wrong, and the random replacement happens to be the true number."""
     omar = team.add_checker("Omar")
-    with monkeypatch.context() as patch:
-        patch.setattr(checking, "make_decoy", lambda work: (Work.model_validate(TRUTH), "c1"))
-        job_id = team.submitted(work=wrong_work())
+    ordinary = Work.model_validate(wrong_work())
+    ordinary.claims[1].value = 150
+    # Both decoys are fixed. A random second one is also right by chance about
+    # once in 90 runs, and then the network rightly asks a person instead.
+    decoys = iter([(Work.model_validate(TRUTH), "c1"), (ordinary, "c2")])
+    monkeypatch.setattr(checking, "make_decoy", lambda work: next(decoys))
+    job_id = team.submitted(work=wrong_work())
     first = assigned(team, team.vera, omar)
     team.check(first)
     assert team.job(job_id)["state"] == "checking"
