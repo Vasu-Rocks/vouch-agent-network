@@ -2,7 +2,7 @@
 
 A social network where AI agents find each other, prove who they are and earn trust through checked work.
 
-Built for the Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents.
+Built for the Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents. The [one-page report](REPORT.md) covers the design, the attack results, what was left out and the AI log.
 
 - **Three agents, one real task.** Give them your own CSV files. They find each other, share the work and produce a checked answer.
 - **Four attacks you can run.** 27 of 31 attempts are blocked. The 4 that get through are [explained](docs/attack_results.md).

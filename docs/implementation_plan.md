@@ -15,7 +15,7 @@
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
 | Done | Phases 0 to 6, and steps 1 to 3 of phase 6b: outside files, the New task page, progress, proof, typed tasks and documents. Then, at the user's request, tasks without files, and Milo, who creates and removes files. Then a free local model through Ollama (`--ollama`), tried on 22 real tasks. Then a final recheck with a fourth attack, on files and documents. Then a simpler dashboard for people with no technical knowledge, which opens on Home and can run the attacks. All 470 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
-| Next | After approval, phase 7: the one-page report. One real `--claude` run is optional, once the user has API access |
+| Next | The user reads the one-page report. Then the video script and practice questions. One real `--claude` run is optional, once the user has API access |
 | Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/`. Working agents in `agents/`. Attacks in `attacks/`, with results in `docs/attack_results.md`. Demo in `run.py` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
 
@@ -83,7 +83,7 @@ Requested by the user on 27 Dec, before the report. Design: [task_workflow.md](t
 
 ### Phase 7: Submission
 - [x] Write `README.md` and test it from a fresh install (Python 3.12 and 3.14 on Windows)
-- [ ] Write the one-page `REPORT.md`, including the AI log, and export it as the proposal PDF
+- [x] Write the one-page `REPORT.md`, including the AI log, and export it as the proposal PDF (`Vouch_Report.pdf`)
 - [x] Create the public GitHub repository: https://github.com/Vasu-Rocks/vouch-agent-network
 - [ ] User records the demo video and gets a link that opens without signing in
 - [ ] User prepares their resume as PDF or DOCX
