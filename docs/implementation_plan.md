@@ -14,7 +14,7 @@
 |---|---|
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
-| Done | Phases 0 to 6, and steps 1 to 3 of phase 6b: outside files, the New task page, progress, proof, typed tasks and documents. Then, at the user's request, tasks without files, and Milo, who creates and removes files. All 385 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
+| Done | Phases 0 to 6, and steps 1 to 3 of phase 6b: outside files, the New task page, progress, proof, typed tasks and documents. Then, at the user's request, tasks without files, and Milo, who creates and removes files. Then a free local model through Ollama (`--ollama`), tried on 22 real tasks. All 419 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
 | Next | One real `--claude` run once the user has API access. Then phase 6b step 4, after approval, and the report. Also one real `--claude` run once the user has API access |
 | Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/`. Working agents in `agents/`. Attacks in `attacks/`, with results in `docs/attack_results.md`. Demo in `run.py` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
@@ -76,7 +76,8 @@ Requested by the user on 27 Dec, before the report. Design: [task_workflow.md](t
 - [x] Step 2: Task form (`task_form.js`, `task_view.js`, citations in `agents/definitions.py`)
 - [x] Step 3: Free typing with Claude (`agents/ai*.py`, `vouch/documents.py`)
 - [x] Step 3b: Optional files, and an agent that creates and removes files (`agents/ai_files.py`)
-- [ ] Try step 3 with the real Claude
+- [x] Step 3c: A free local model through Ollama (`agents/small_model.py`), tried with real replies
+- [ ] Try step 3 with the real Claude (optional)
 - [ ] Step 4: Recheck everything
 
 ### Phase 7: Submission
@@ -166,3 +167,8 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 27 Dec | Adding slow AI requests | An agent paused in the middle of a job forgot it after being resumed | Agents now pick up unfinished jobs, with a test |
 | 27 Dec | Requiring a file for every task | "Count 1 to 10" was refused, although the user had asked for any task | The user tried it and noticed. Files are now optional, and such answers are marked as not proven |
 | 27 Dec | Letting agents remove files | If file changes could travel with proven work, they would have passed without a person's approval | File work must contain nothing else, and the network refuses to remove a file unless a person accepted it |
+| 27 Dec | Trying a real small model (`llama3.2`) | Only simple tasks worked. It tried to remove an attached file and invented a "$50 noise program". The network stopped both | Replaced one long planning request with short multiple-choice questions, and moved quoting and sentences about facts into code |
+| 27 Dec | Letting a small model judge work | It rejected correct work twice, and Quill unfairly lost 30 trust | Measured the question on 16 known cases (15 right). A small model's objection now asks a person and costs no trust |
+| 27 Dec | Writing a report with a small model | It added dollar signs that were not in the data | Code now writes checked facts into files |
+| 27 Dec | Running the example again with a small model | It added up ratings instead of averaging them, so a checked answer named the wrong product. Each number was correct, but the question was not answered | Measured 28 questions with known answers. Clearer examples, and code that notices "which product", now get 27 right |
+| 27 Dec | Asking a small model if quotes help | It accepted only 1 of 12 useful parts | The checker now reads the document itself and compares its choices: 5 of 5 useful parts accepted, 5 of 5 unrelated ones caught |

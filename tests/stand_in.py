@@ -109,7 +109,7 @@ class StandIn:
         self.requests = []  # (who asked, request body)
         transport = httpx2.MockTransport(self._respond)
         client = anthropic.DefaultHttpxClient(transport=transport)
-        self.ai = ai.AI(anthropic.Anthropic(api_key="test", max_retries=0, http_client=client))
+        self.ai = ai.Claude(anthropic.Anthropic(api_key="test", max_retries=0, http_client=client))
 
     def _respond(self, request):
         body = json.loads(request.content)

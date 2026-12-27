@@ -11,19 +11,21 @@
 
 Add --keep to a demo or a single attack to open the dashboard afterwards.
 
-Add --claude to a demo or serve to give tasks in your own words and use documents. This
-uses your Claude API account:
+Add --ollama or --claude to a demo or serve to give tasks in your own words and use
+documents. Ollama runs a free model on this computer. Claude uses your paid API account:
 
-    python run.py demo --claude --file sales.csv --task "Which shop needs help, and why?"
-    python run.py demo --claude --task "Count from 1 to 10"
+    python run.py demo --ollama --file sales.csv --task "Which shop needs help, and why?"
+    python run.py demo --ollama --task "Count from 1 to 10"
 """
 
 import argparse
+import io
+import sys
 import time
 from pathlib import Path
 from typing import Any
 
-from agents.ai import AI
+from agents.ai import AI, OLLAMA_MODEL, Claude, Ollama
 from agents.ai_checker import AIChecker
 from agents.ai_files import FileKeeper
 from agents.ai_lead import AILead
@@ -45,20 +47,19 @@ ATTACKS = {
 }
 
 
-def add_team(net: LocalNetwork, use_claude: bool) -> list[Agent]:
+def add_team(net: LocalNetwork, ai: AI | None) -> list[Agent]:
     """The working agents. Ben is there so that Quill has a real choice to make."""
     analysts = [
         net.add(Analyst, "Ada", "Northwind Labs", trust=50),
         net.add(Analyst, "Ben", "Harbour Data", trust=45),
     ]
-    if not use_claude:
+    if ai is None:
         return [
             net.add(Writer, "Quill", "Inkwell Studio", trust=50),
             *analysts,
             net.add(Checker, "Vera", "Plumb Line Audits", trust=50),
         ]
     # Judging words is less certain than checking numbers, so there is a second checker.
-    ai = AI()
     return [
         net.add(AILead, "Quill", "Inkwell Studio", trust=50, ai=ai),
         *analysts,
@@ -97,8 +98,8 @@ def why(net: LocalNetwork, job: dict[str, Any]) -> str:
     )
 
 
-def demo(net: LocalNetwork, use_claude: bool, files: list[Path], task: str) -> list[Agent]:
-    team = add_team(net, use_claude)
+def demo(net: LocalNetwork, ai: AI | None, files: list[Path], task: str) -> list[Agent]:
+    team = add_team(net, ai)
     before = {agent.name: net.trust(agent) for agent in team}
     last_event = net.log()["events"][0]["id"]
 
@@ -109,7 +110,7 @@ def demo(net: LocalNetwork, use_claude: bool, files: list[Path], task: str) -> l
         except Refused as refused:
             raise SystemExit(refused.detail) from refused
     else:
-        job_id = net.give_example_task("typed_task.json" if use_claude else "reviews_task.json")
+        job_id = net.give_example_task("typed_task.json" if ai else "reviews_task.json")
     run_until_quiet(team)
 
     heading("What happened, and why")
@@ -188,7 +189,9 @@ def main() -> None:
         help="a CSV file to use instead of the example (repeat for more files)",
     )
     demo_command.add_argument(
-        "--task", default="", help="what you want to know, in your own words (needs --claude)"
+        "--task",
+        default="",
+        help="what you want to know, in your own words (needs --ollama or --claude)",
     )
     serve_command = commands.add_parser("serve", help="start the network and wait for work")
     attack_command = commands.add_parser("attack", help="attack the network and show the result")
@@ -203,12 +206,24 @@ def main() -> None:
             default=1.5,
             help="seconds between agents' steps while the dashboard is open (default 1.5)",
         )
-        command.add_argument(
+        models = command.add_mutually_exclusive_group()
+        models.add_argument(
+            "--ollama",
+            nargs="?",
+            const=OLLAMA_MODEL,
+            metavar="MODEL",
+            help="understand typed tasks, with a free model on this computer "
+            f"(default: {OLLAMA_MODEL})",
+        )
+        models.add_argument(
             "--claude",
             action="store_true",
-            help="understand typed tasks and documents (uses your Claude account)",
+            help="understand typed tasks, with Claude (uses your paid API account)",
         )
     args = parser.parse_args()
+    # Answers can be in any language, but some Windows terminals cannot show every letter.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")
 
     if args.command == "attack":
         if args.keep and args.name == "all":
@@ -216,20 +231,23 @@ def main() -> None:
         attack(list(ATTACKS) if args.name == "all" else [args.name], args.keep, args.port)
         return
 
+    ai: AI | None = None
+    if args.command != "attack":
+        ai = Claude() if args.claude else Ollama(args.ollama) if args.ollama else None
     if args.command == "demo":
-        if args.task and not args.claude:
-            parser.error("--task needs --claude")
-        if args.claude and args.file and not args.task:
-            parser.error("with --claude, say what to do with the file by adding --task")
+        if args.task and not ai:
+            parser.error("--task needs --ollama or --claude")
+        if ai and args.file and not args.task:
+            parser.error("with an AI model, say what to do with the file by adding --task")
         if args.task and len(args.task.strip()) < 3:
             parser.error("--task is too short")
 
     stays_open = args.command == "serve" or args.keep
     with LocalNetwork(args.port if stays_open else 0) as net:
         if args.command == "demo":
-            agents = demo(net, args.claude, args.file, args.task.strip())
+            agents = demo(net, ai, args.file, args.task.strip())
         else:
-            agents = add_team(net, args.claude)
+            agents = add_team(net, ai)
         if stays_open:
             keep_running(net, agents, args.pause)
 

@@ -176,7 +176,7 @@ class Checker(Agent):
             found.append(f"All {len(work['claims'])} claims match the data.")
         if work["quotes"]:
             found.append(f"All {len(work['quotes'])} quotes are in the documents.")
-        problem, note = self.judge_wording(check)
+        problem, note = self.judge_wording(check, files)
         if problem is None:
             return "unsure", [], " ".join([*found, note])
         if problem:
@@ -187,7 +187,9 @@ class Checker(Agent):
         """Is there a problem with work that has no claims or quotes to check?"""
         return None, "This has no proof, so judging it needs a person or an AI model."
 
-    def judge_wording(self, check: dict[str, Any]) -> tuple[bool | None, str]:
+    def judge_wording(
+        self, check: dict[str, Any], files: Sequence[dict[str, Any]]
+    ) -> tuple[bool | None, str]:
         """Is there a problem with what the words say? None means this checker cannot tell."""
         if check["instructions"]:
             return None, "Judging whether they answer the task needs a person or an AI model."

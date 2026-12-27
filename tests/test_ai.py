@@ -6,7 +6,7 @@ import os
 import httpx2
 import pytest
 
-from agents.ai import AI, MODEL, AIUnavailable
+from agents.ai import MODEL, AIUnavailable, Claude, Ollama
 from agents.ai_checker import JUDGE, AIChecker, Judgement
 from agents.ai_files import FileKeeper
 from agents.ai_lead import AILead, Plan, to_questions
@@ -76,7 +76,7 @@ def test_no_sign_in_has_a_clear_reason(monkeypatch, tmp_path, broken, reason):
     # If a sign-in were found after all, this address would stop any real request.
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
     with pytest.raises(AIUnavailable, match=reason):
-        AI().ask(JUDGE, "Work", Judgement)
+        Claude().ask(JUDGE, "Work", Judgement)
 
 
 # --- Planning ---------------------------------------------------------------------------
@@ -247,7 +247,7 @@ def test_only_invented_quotes_means_no_work(net, cast):
     office = Office(net, cast, **changed("read", findings=findings)).give()
     assert office.run()["state"] == "accepted"
     assert [p["state"] for p in office.parts("document.read")] == ["cancelled"] * 3
-    assert "none of Claude's quotes" in office.reasons("job.declined")[0]
+    assert "none of the AI model's quotes" in office.reasons("job.declined")[0]
     assert net.trust(office.dara) == 50
 
 

@@ -127,7 +127,8 @@ class Writer(Agent):
         Return None after giving the job up.
         """
         text = write_answer(evidence["claims"], job["questions"], evidence["quotes"])
-        return text, f"I wrote the answer from {len(evidence['claims'])} checked claims."
+        count = len(evidence["claims"]) + len(evidence["quotes"])
+        return text, f"I wrote the answer from {count} checked facts."
 
     def _find(self, skill: str) -> dict[str, Any] | None:
         candidates = self.get(f"/discover?skill={skill}&value={PART_VALUE}")["candidates"]

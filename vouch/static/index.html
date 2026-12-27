@@ -62,8 +62,8 @@
           <label><input id="task-by-words" type="radio" name="mode"> Type it in your own words</label>
           <label><input id="task-by-choice" type="radio" name="mode" checked> Choose calculations</label>
         </div>
-        <p id="task-no-ai" class="muted">Typing a task needs an AI model. To use one, restart with
-          <code>--claude</code>. It uses your own Claude account.</p>
+        <p id="task-no-ai" class="muted">Typing a task needs an AI model. To use a free one on this
+          computer, restart with <code>--ollama</code>.</p>
         <div id="task-words-box" hidden>
           <label>Your task
             <textarea id="task-words" rows="4" minlength="3" maxlength="2000"></textarea>
@@ -71,7 +71,8 @@
           <p class="muted">Ask a question, or ask for something to be written. Agents can also create files,
             and remove files that you add above, once you approve. This changes files inside Vouch only,
             never on your computer. Agents cannot search the internet, send messages, buy things or post.
-            Your task, column names, group names and whole documents are sent to Claude.</p>
+            Your task, column names, group names and whole documents go to the AI model. With
+            <code>--ollama</code> they stay on this computer. With <code>--claude</code> they are sent to Claude.</p>
         </div>
         <div id="task-choices">
         <p id="task-default" class="muted">With no questions, agents work out the main facts in each

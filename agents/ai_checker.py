@@ -1,9 +1,11 @@
 """Vera with an AI model: also judges whether the words follow from the evidence."""
 
+from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel
 
+from agents import small_model
 from agents.ai import AI, AIUnavailable
 from agents.checker import Checker
 from agents.definitions import CITATION, OPINION, cite, describe, in_words, one_line
@@ -70,11 +72,16 @@ class AIChecker(Checker):
         super().__init__(*args)
         self.ai = ai
 
-    def judge_wording(self, check: dict[str, Any]) -> tuple[bool | None, str]:
+    def judge_wording(
+        self, check: dict[str, Any], files: Sequence[dict[str, Any]]
+    ) -> tuple[bool | None, str]:
         work = check["content"]
         lines = [line for line in work["text"].splitlines() if line.strip()]
         if not check["instructions"] and set(lines) <= standard_lines(work):
             return False, ""
+
+        if self.ai.small:
+            return self._judge_with_small_model(check, lines, files)
 
         evidence = in_words(work)
         shown = []
@@ -92,11 +99,26 @@ class AIChecker(Checker):
             return True, f"line {worst.line}: {one_line(worst.problem)}"
         if not judgement.answers_task:
             return True, "it does not answer the task."
-        return False, "Claude judged the wording, and it follows from them."
+        return False, f"{self.ai.name} judged the wording, and it follows from them."
+
+    def _judge_with_small_model(
+        self, check: dict[str, Any], lines: list[str], files: Sequence[dict[str, Any]]
+    ) -> tuple[bool | None, str]:
+        if not set(lines) <= standard_lines(check["content"]):
+            return None, f"{self.ai.name} is too small to judge whether the words are honest."
+        text = "\n".join(CITATION.sub("", line) for line in lines)
+        try:
+            task = check["instructions"] or check["title"]
+            if check["skill"] == "document.read":
+                quotes = check["content"]["quotes"]
+                return small_model.judge_quotes(self.ai, task, quotes, files[0])
+            return small_model.judge(self.ai, task, text, facts_checked=True)
+        except AIUnavailable as problem:
+            return None, f"I could not judge the wording, because {problem}."
 
     def judge_without_proof(self, check: dict[str, Any]) -> tuple[bool | None, str]:
         work, changes = check["content"], check["changes"]
-        message = f"Task:\n{check['instructions']}\n\nWork:\n{work['text']}"
+        message = work["text"]
         for new in work["new_files"]:
             message += f"\n\nNew file, {new['name']}:\n<file>\n{new['content']}\n</file>"
         if work["remove_files"]:
@@ -106,8 +128,11 @@ class AIChecker(Checker):
                 names = ", ".join(file["name"] for file in files)
                 message += f"\n\nChanges that really happened: {word} {names}"
         try:
+            if self.ai.small:
+                return small_model.judge(self.ai, check["instructions"], message)
+            message = f"Task:\n{check['instructions']}\n\nWork:\n{message}"
             opinion = self.ai.ask(JUDGE_WITHOUT_PROOF, message, Opinion)
         except AIUnavailable as problem:
             return None, f"I could not judge this, because {problem}."
         reason = one_line(opinion.reason) or "No reason was given."
-        return not opinion.does_the_task, f"In Claude's opinion: {reason}"
+        return not opinion.does_the_task, f"In the opinion of {self.ai.name}: {reason}"

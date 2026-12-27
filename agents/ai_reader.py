@@ -2,11 +2,11 @@
 
 from typing import Any
 
-from pydantic import BaseModel
-
+from agents import small_model
 from agents.ai import AI, AIUnavailable
 from agents.client import Agent
 from agents.definitions import OPINION, cite, one_line, problem_with_text
+from agents.formats import Findings
 from vouch.documents import has_quote
 
 MAX_FINDINGS = 10
@@ -21,16 +21,6 @@ Write any number in it exactly as the quote does.
 - Give at most {MAX_FINDINGS} findings, the most useful first.
 - If the document does not answer a question, do not guess. Say so in missing. Otherwise \
 leave missing empty."""
-
-
-class Finding(BaseModel):
-    statement: str
-    quote: str
-
-
-class Findings(BaseModel):
-    findings: list[Finding]
-    missing: str
 
 
 class Reader(Agent):
@@ -66,7 +56,10 @@ class Reader(Agent):
                 f"Questions:\n{instructions}\n\n"
                 f"Document, {document['name']}:\n<document>\n{document['text']}\n</document>"
             )
-            reply = self.ai.ask(READ, message, Findings)
+            if self.ai.small:
+                reply = small_model.find(self.ai, instructions, document)
+            else:
+                reply = self.ai.ask(READ, message, Findings)
             for finding in reply.findings[:MAX_FINDINGS]:
                 # Never pass on a quote or number that the document does not contain.
                 quote_id = f"q{len(quotes) + 1}"
@@ -79,7 +72,7 @@ class Reader(Agent):
                 quotes.append(quote)
                 lines.append(line)
             if reply.findings and not quotes:
-                raise AIUnavailable("none of Claude's quotes were really in the document")
+                raise AIUnavailable("none of the AI model's quotes were really in the document")
             missing = one_line(reply.missing)
             if missing and not problem_with_text({"text": missing, "claims": []}, (), instructions):
                 lines.append(f"Not found: {missing} {OPINION}")

@@ -2,12 +2,14 @@
 
 import json
 from dataclasses import replace
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from agents.ai import AI, MODEL, AIUnavailable
+from agents import small_model
+from agents.ai import AI, AIUnavailable
 from agents.definitions import OPINION, Question, cite, in_words, one_line, problem_with_text
+from agents.formats import NotPossible, Plan
 from agents.writer import Part, Writer
 from vouch.jobs import MAX_INSTRUCTIONS
 from vouch.tables import groups_in
@@ -66,44 +68,6 @@ You do a person's task yourself, in plain text. No files or tools are involved.
 - Do exactly what was asked, and nothing more. No introduction, and no Markdown.
 - If you are not sure of a fact, say so. Do not guess.
 - Never say that you did something in the world, such as sending a message."""
-
-
-class NotPossible(Exception):
-    """The files or the agents cannot do this task. The message says why."""
-
-
-class Condition(BaseModel):
-    column: str
-    test: Literal["is", "is not", "contains", "at least", "at most"]
-    values: list[str]
-
-
-class Calculation(BaseModel):
-    file: str
-    measure: Literal["count", "sum", "average", "smallest", "largest"]
-    column: str | None
-    for_each: str | None
-    where: list[Condition]
-
-
-class Lookup(BaseModel):
-    file: str
-    question: str
-
-
-class PlannedFile(BaseModel):
-    name: str
-    contents: str
-
-
-class Plan(BaseModel):
-    possible: bool
-    reason: str
-    needs_files: bool
-    calculations: list[Calculation]
-    lookups: list[Lookup]
-    create: list[PlannedFile]
-    remove: list[str]
 
 
 class DirectAnswer(BaseModel):
@@ -206,9 +170,10 @@ class AILead(Writer):
         reason = one_line(f"I cannot do this task. {why[:1].upper()}{why[1:]}.")[:300]
         self.post(f"/jobs/{job['id']}/decline", {"reason": reason})
 
-    def _plan_in_words(self, job: dict[str, Any]) -> list[Part]:
-        files = self.get(f"/jobs/{job['id']}/data")
-        # Claude sees column and group names, but not the rows of a table.
+    def _ask_for_plan(self, task: str, files: list[dict[str, Any]]) -> Plan:
+        if self.ai.small:
+            return small_model.plan(self.ai, task, files)
+        # The AI model sees column and group names, but not the rows of a table.
         about = [
             {
                 "file": file["name"],
@@ -220,8 +185,12 @@ class AILead(Writer):
             else {"file": file["name"], "document": True}
             for file in files
         ]
-        message = f"Task:\n{job['instructions']}\n\nFiles:\n{json.dumps(about, ensure_ascii=False)}"
-        plan = self.ai.ask(PLAN, message, Plan)
+        message = f"Task:\n{task}\n\nFiles:\n{json.dumps(about, ensure_ascii=False)}"
+        return self.ai.ask(PLAN, message, Plan)
+
+    def _plan_in_words(self, job: dict[str, Any]) -> list[Part]:
+        files = self.get(f"/jobs/{job['id']}/data")
+        plan = self._ask_for_plan(job["instructions"], files)
         if not plan.possible:
             raise NotPossible(plan.reason.strip().rstrip(".") or "The team cannot do it")
         self.file_parts[job["id"]] = part_for_files(plan, job["files"])
@@ -248,13 +217,16 @@ class AILead(Writer):
         task = job["instructions"] or job["title"]
         if not evidence["claims"] and not evidence["quotes"]:
             return self._compose_without_evidence(job, task)
+        if self.ai.small:
+            # Sentences written by code cannot get a fact wrong. A small model often does.
+            return super().compose(job, evidence)
         try:
             text = self._write(task, evidence)
         except AIUnavailable as problem:
             text, _ = super().compose(job, evidence)
             return text, one_line(f"I used my own template, because {problem}.")[:300]
         count = len(evidence["claims"]) + len(evidence["quotes"])
-        return text, f"Claude ({MODEL}) wrote the words, using {count} checked facts and quotes."
+        return text, f"{self.ai.name} wrote the words, using {count} checked facts and quotes."
 
     def last_part(self, job: dict[str, Any], evidence: dict[str, Any]) -> Part | None:
         part = self.file_parts.get(job["id"])
@@ -279,14 +251,17 @@ class AILead(Writer):
         if self.plans.get(job["id"]):
             return f"The files do not answer this. {OPINION}", "Nothing in the files helped."
         try:
-            text = self.ai.ask(ANSWER, f"Task:\n{task}", DirectAnswer).text.strip()
+            if self.ai.small:
+                text = small_model.answer(self.ai, task).strip()
+            else:
+                text = self.ai.ask(ANSWER, f"Task:\n{task}", DirectAnswer).text.strip()
         except AIUnavailable as problem:
             self._give_up(job, str(problem))
             return None
         if not text:
-            self._give_up(job, "Claude's answer was empty")
+            self._give_up(job, "the AI model's answer was empty")
             return None
-        return text[:10_000], f"Claude ({MODEL}) wrote this. It has no proof."
+        return text[:10_000], f"{self.ai.name} wrote this. It has no proof."
 
     def _write(self, task: str, evidence: dict[str, Any]) -> str:
         facts = in_words(evidence)
@@ -299,7 +274,7 @@ class AILead(Writer):
         for line in answer.lines:
             text = one_line(line.text)
             if not set(line.evidence) <= set(known):
-                raise AIUnavailable("Claude cited evidence that does not exist")
+                raise AIUnavailable("the AI model cited evidence that does not exist")
             cited = [known[item] for item in dict.fromkeys(line.evidence)]
             if text:
                 lines.append(cite(text, cited) if cited else f"{text} {OPINION}")
@@ -307,8 +282,8 @@ class AILead(Writer):
             lines.append(f"Not answered by the files: {one_line(answer.missing)} {OPINION}")
         text = "\n".join(lines)
         if not text or len(text) > 5000:
-            raise AIUnavailable("Claude's answer was empty or too long")
+            raise AIUnavailable("the AI model's answer was empty or too long")
         problem = problem_with_text({"text": text, **evidence}, (), task)
         if problem:
-            raise AIUnavailable(f"Claude's answer failed proofreading ({problem})")
+            raise AIUnavailable(f"the AI model's answer failed proofreading ({problem})")
         return text

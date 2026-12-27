@@ -20,7 +20,8 @@ Packages are installed in a `.venv` inside the project.
 ## AI model
 
 - Agents work **offline by default** using ordinary code, so judges need no API key.
-- With `--claude`, a person can type a task and add documents. This uses their own Claude API account and the model `claude-opus-5-6`.
+- With `--ollama` or `--claude`, a person can type a task and add documents. Ollama runs a free model on the same computer (`llama3.2` by default). Claude uses the person's own API account and the model `claude-opus-5-6`.
+- The points below about Claude also apply to Ollama, except that nothing leaves the computer. Small models also get shorter questions, and code writes every sentence about facts.
 - Claude plans the task, finds quotes, writes the answer and judges wording. Ordinary code does every calculation, confirms every quote and matches every number to its evidence.
 - Replies must follow a fixed format, which is checked again on arrival. Claude is given no tools, so it cannot act on anything.
 - Table rows are never sent. Column names, group names, calculated facts, whole documents and the typed task are.
@@ -84,7 +85,9 @@ Competition/
     analyst.py           Ada: calculates in Python
     checker.py           Vera: recalculates in SQL
     writer.py            Quill: hires and writes
-    ai.py                sends requests to Claude and explains failures
+    ai.py                sends requests to Claude or Ollama and explains failures
+    formats.py           the formats in which AI models reply
+    small_model.py       short questions for small models, and code that does the rest
     ai_lead.py           Quill with AI: plans typed tasks and writes answers
     ai_reader.py         Dara: finds quotes in documents
     ai_files.py          Milo: proposes new files, and files to remove
