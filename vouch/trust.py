@@ -95,6 +95,12 @@ def work_verified(
     )
 
 
+def was_earned(conn: sqlite3.Connection, worker_id: str, job_id: str) -> bool:
+    """Did this job count as proven work, so that a review of it can count too?"""
+    query = "SELECT 1 FROM trust_changes WHERE agent_id = ? AND job_id = ? AND kind = 'verified'"
+    return conn.execute(query, (worker_id, job_id)).fetchone() is not None
+
+
 def reviewed(
     conn: sqlite3.Connection, worker_id: str, client_id: str | None, stars: int, job_id: str
 ) -> float:

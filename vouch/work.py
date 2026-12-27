@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from vouch.tables import DATE, to_number
+from vouch.tables import DATE, MAX_CHARACTERS, to_number
 
 # Used in a verdict when the text itself is wrong, not one of the claims.
 TEXT = "text"
@@ -13,6 +13,9 @@ TEXT = "text"
 MAX_QUESTIONS = 30
 MAX_CLAIMS = 60  # Enough for a final answer that combines several files.
 MAX_QUOTES = 50
+MAX_NEW_FILES = 3
+
+FILE_NAME = r"^[^\\/:*?<>|\x00-\x1f]+\.(?i:csv|txt|md)$"
 
 Reason = Annotated[str, Field(min_length=3, max_length=300)]
 Number = Annotated[float, Field(ge=-1e14, le=1e14, strict=True)]
@@ -65,6 +68,13 @@ class Quote(BaseModel):
     quote: Annotated[str, Field(min_length=1, max_length=1000)]
 
 
+class NewFile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, Field(max_length=100, pattern=FILE_NAME)]
+    content: Annotated[str, Field(max_length=MAX_CHARACTERS)]
+
+
 class Work(BaseModel):
     """Text, and the evidence behind it. Without any evidence, only a person can judge it."""
 
@@ -73,6 +83,9 @@ class Work(BaseModel):
     text: Annotated[str, Field(min_length=1, max_length=10_000)]
     claims: Annotated[list[Claim], Field(max_length=MAX_CLAIMS)] = []
     quotes: Annotated[list[Quote], Field(max_length=MAX_QUOTES)] = []
+    # Proposed changes to files. Nothing happens to any file until the work is accepted.
+    new_files: Annotated[list[NewFile], Field(max_length=MAX_NEW_FILES)] = []
+    remove_files: Annotated[list[Name], Field(max_length=5)] = []
 
     @model_validator(mode="after")
     def _unique_ids(self) -> "Work":

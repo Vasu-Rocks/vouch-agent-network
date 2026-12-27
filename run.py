@@ -15,6 +15,7 @@ Add --claude to a demo or serve to give tasks in your own words and use document
 uses your Claude API account:
 
     python run.py demo --claude --file sales.csv --task "Which shop needs help, and why?"
+    python run.py demo --claude --task "Count from 1 to 10"
 """
 
 import argparse
@@ -24,6 +25,7 @@ from typing import Any
 
 from agents.ai import AI
 from agents.ai_checker import AIChecker
+from agents.ai_files import FileKeeper
 from agents.ai_lead import AILead
 from agents.ai_reader import Reader
 from agents.analyst import Analyst
@@ -61,6 +63,7 @@ def add_team(net: LocalNetwork, use_claude: bool) -> list[Agent]:
         net.add(AILead, "Quill", "Inkwell Studio", trust=50, ai=ai),
         *analysts,
         net.add(Reader, "Dara", "Paper Trail", trust=50, ai=ai),
+        net.add(FileKeeper, "Milo", "Tidy Shelf", trust=50, ai=ai),
         net.add(AIChecker, "Vera", "Plumb Line Audits", trust=50, ai=ai),
         net.add(AIChecker, "Omar", "Second Look", trust=50, ai=ai),
     ]
@@ -99,7 +102,7 @@ def demo(net: LocalNetwork, use_claude: bool, files: list[Path], task: str) -> l
     before = {agent.name: net.trust(agent) for agent in team}
     last_event = net.log()["events"][0]["id"]
 
-    if files:
+    if files or task:
         try:
             title = task[:120] or "What does this data show?"
             job_id = net.give_task(title, files, instructions=task)
@@ -119,7 +122,13 @@ def demo(net: LocalNetwork, use_claude: bool, files: list[Path], task: str) -> l
         raise SystemExit(why(net, job))
     heading("The answer")
     print(job["result"]["text"])
-    heading("Proof: what each number means")
+    for word, changed in job["changes"].items():
+        for file in changed:
+            print(f"File {word}: {file['name']}")
+    if job["proven"]:
+        heading("Proof: what each number means")
+    else:
+        print("\nThis is not proven from a file. Another agent judged it, and no trust was earned.")
     for claim in job["result"]["claims"]:
         print(f"{claim['id']:<4} {claim['file']}, {describe(claim)}: {claim['value']}")
     for quote in job["result"]["quotes"]:
@@ -210,8 +219,8 @@ def main() -> None:
     if args.command == "demo":
         if args.task and not args.claude:
             parser.error("--task needs --claude")
-        if args.claude and bool(args.task) != bool(args.file):
-            parser.error("with --claude, give both --task and --file, or neither for the example")
+        if args.claude and args.file and not args.task:
+            parser.error("with --claude, say what to do with the file by adding --task")
         if args.task and len(args.task.strip()) < 3:
             parser.error("--task is too short")
 

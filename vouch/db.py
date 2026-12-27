@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS files (
     content     TEXT NOT NULL,
     kinds       TEXT NOT NULL,
     row_count   INTEGER NOT NULL,
+    made_by     TEXT REFERENCES jobs(id),  -- The job that created it, if an agent did.
+    removed_by  TEXT REFERENCES jobs(id),  -- The job that removed it, if an agent did.
+    removed_at  TEXT,  -- Removed files stay here, so that a person can restore them.
     created_at  TEXT NOT NULL
 );
 

@@ -17,14 +17,14 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from vouch import checking, discovery, events, files, registry, trust
-from vouch.config import MAX_JOB_VALUE, Skill
+from vouch.config import MAX_JOB_VALUE, UNPROVEN_SKILLS, Skill
 from vouch.db import transaction
 from vouch.job_records import FINISHED, load, name_of, require_state, set_state
 from vouch.work import MAX_QUESTIONS, Question, Reason, Work, problem_with
 
 
-MAX_INSTRUCTIONS = 2000
-IN_WORDS = ("task.plan", "document.read")  # Skills that follow typed instructions.
+MAX_INSTRUCTIONS = 8000  # A person can type 2000. Agents may add facts to what they pass on.
+IN_WORDS = ("task.plan", "document.read", "file.change")  # Skills that follow typed instructions.
 
 
 class JobRequest(BaseModel):
@@ -32,7 +32,7 @@ class JobRequest(BaseModel):
 
     skill: Skill
     title: Annotated[str, Field(min_length=3, max_length=120)]
-    files: Annotated[list[str], Field(min_length=1, max_length=files.MAX_FILES_PER_JOB)]
+    files: Annotated[list[str], Field(max_length=files.MAX_FILES_PER_JOB)]
     # With no questions, the worker describes the files using agreed defaults.
     questions: Annotated[list[Question], Field(max_length=MAX_QUESTIONS)] = []
     # What to do, in a person's own words. Only some skills use it.
@@ -69,6 +69,7 @@ def hire(conn: sqlite3.Connection, client: dict[str, Any], new: AgentJobRequest)
             if parent["worker_id"] != client["id"]:
                 raise HTTPException(403, "The parent job belongs to another agent")
             require_state(parent, "accepted")
+            _allow_one_file_job(conn, new)
         if new.retry_of:
             failed = load(conn, new.retry_of)
             if failed["client_id"] != client["id"]:
@@ -78,6 +79,17 @@ def hire(conn: sqlite3.Connection, client: dict[str, Any], new: AgentJobRequest)
         if new.worker_id not in {agent["id"] for agent in choice["candidates"]}:
             raise HTTPException(409, "That agent is not suitable for this job")
         return _create(conn, new, client["id"], new.worker_id, choice, parent)
+
+
+def _allow_one_file_job(conn: sqlite3.Connection, new: AgentJobRequest) -> None:
+    """Otherwise the lead of a task could fill the network with new files."""
+    earlier = conn.execute(
+        """SELECT 1 FROM jobs WHERE parent_id = ? AND skill = 'file.change'
+           AND state != 'cancelled'""",
+        (new.parent_id,),
+    ).fetchone()
+    if new.skill == "file.change" and earlier:
+        raise HTTPException(409, "A task can have only one job that changes files")
 
 
 def _create(
@@ -139,6 +151,8 @@ def _check_fits_skill(new: JobRequest, kinds_by_file: dict[str, dict[str, str]])
             if in_words
             else "This skill does not read typed instructions",
         )
+    if not kinds_by_file and new.skill not in UNPROVEN_SKILLS:
+        raise HTTPException(422, "This job needs at least one file")
     documents = [name for name, kinds in kinds_by_file.items() if not kinds]
     if new.skill == "document.read" and len(documents) < len(kinds_by_file):
         raise HTTPException(422, "Only documents can be read for quotes, not tables")
@@ -206,7 +220,9 @@ def submit(
     conn: sqlite3.Connection, worker: dict[str, Any], job_id: str, work: Work, reason: str
 ) -> None:
     with transaction(conn):
-        require_state(_load_own(conn, job_id, worker, "worker"), "accepted")
+        job = _load_own(conn, job_id, worker, "worker")
+        require_state(job, "accepted")
+        files.check_changes(conn, job, work)
         conn.execute("UPDATE jobs SET result = ? WHERE id = ?", (work.model_dump_json(), job_id))
         events.record(
             conn, actor=worker["id"], action="job.submitted", subject=job_id, reason=reason
@@ -222,6 +238,8 @@ def review(
         require_state(job, "verified")
         if conn.execute("SELECT 1 FROM reviews WHERE job_id = ?", (job_id,)).fetchone():
             raise HTTPException(409, "This job is already reviewed")
+        if not trust.was_earned(conn, job["worker_id"], job_id):
+            raise HTTPException(409, "This work was not proven, so it cannot be reviewed")
         weight = trust.reviewed(conn, job["worker_id"], client["id"], stars, job_id)
         conn.execute(
             """INSERT INTO reviews (job_id, reviewer_id, stars, comment, weight, created_at)
@@ -253,6 +271,8 @@ def read_data(
         if not (is_worker or is_checker):
             raise HTTPException(403, "Only the job's worker or current checker can read its data")
         tables = files.read(conn, json.loads(job["files"]))
+        if not tables:
+            return []
         events.record(
             conn,
             actor=agent["id"],

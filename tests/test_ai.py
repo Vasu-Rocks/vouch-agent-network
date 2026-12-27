@@ -8,6 +8,7 @@ import pytest
 
 from agents.ai import AI, MODEL, AIUnavailable
 from agents.ai_checker import JUDGE, AIChecker, Judgement
+from agents.ai_files import FileKeeper
 from agents.ai_lead import AILead, Plan, to_questions
 from agents.ai_reader import Reader
 from agents.analyst import Analyst
@@ -82,7 +83,7 @@ def test_no_sign_in_has_a_clear_reason(monkeypatch, tmp_path, broken, reason):
 
 
 def questions_for(reviews, *calculations):
-    plan = Plan(possible=True, reason="", calculations=calculations, lookups=[])
+    plan = Plan.model_validate(GOOD["plan"] | {"calculations": calculations, "lookups": []})
     return to_questions(plan, reviews)
 
 
@@ -125,7 +126,7 @@ def test_a_plan_cannot_ask_for_too_much(reviews):
 
 
 class Office:
-    """Quill, Ada, Dara, Vera and Omar, with a stand-in for Claude."""
+    """Quill, Ada, Dara, Milo, Vera and Omar, with a stand-in for Claude."""
 
     def __init__(self, net, cast, checker=AIChecker, **replies):
         self.net, self.cast, self.fake = net, cast, StandIn(**replies)
@@ -140,10 +141,11 @@ class Office:
         self.ada = cast.add(Analyst, "Ada")
         options = ai if checker is AIChecker else {}
         self.checkers = [hire(checker, name, **options) for name in ("Vera", "Omar")]
-        self.team = [self.quill, self.ada, self.dara, *self.checkers]
+        self.milo = hire(FileKeeper, "Milo", **ai)
+        self.team = [self.quill, self.ada, self.dara, self.milo, *self.checkers]
 
     def give(self, words="Who is unhappy, and what do we offer them?", files=None):
-        files = files or {"reviews.csv": REVIEWS, "returns_policy.md": POLICY}
+        files = files if files is not None else {"reviews.csv": REVIEWS, "returns_policy.md": POLICY}
         ids = [self.net.add_file(text, name).json()["id"] for name, text in files.items()]
         response = self.net.operator(
             "/jobs", skill="task.plan", title="Task", files=ids, instructions=words, value=15

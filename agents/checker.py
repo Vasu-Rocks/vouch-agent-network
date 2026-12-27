@@ -162,6 +162,10 @@ class Checker(Agent):
     ) -> tuple[str, list[str], str]:
         """Return the verdict, the IDs of anything wrong, and the reason."""
         work = check["content"]
+        if not work["claims"] and not work["quotes"]:
+            problem, note = self.judge_without_proof(check)
+            verdict = {None: "unsure", True: "fail", False: "pass"}[problem]
+            return verdict, [TEXT] if problem else [], note
         mistakes = find_mistakes(files, work, check["questions"], check["instructions"])
         if mistakes:
             listed = "; ".join(mistakes.values())
@@ -178,6 +182,10 @@ class Checker(Agent):
         if problem:
             return "fail", [TEXT], f"The wording is wrong: {note}"
         return "pass", [], " ".join([*found, note]).strip()
+
+    def judge_without_proof(self, check: dict[str, Any]) -> tuple[bool | None, str]:
+        """Is there a problem with work that has no claims or quotes to check?"""
+        return None, "This has no proof, so judging it needs a person or an AI model."
 
     def judge_wording(self, check: dict[str, Any]) -> tuple[bool | None, str]:
         """Is there a problem with what the words say? None means this checker cannot tell."""

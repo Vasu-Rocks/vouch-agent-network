@@ -34,9 +34,27 @@ function showMode() {
   $("task-words-box").hidden = !typing;
   $("task-words").required = typing;
   $("task-choices").hidden = typing;
+  $("task-files-optional").hidden = !typing;
 }
 
-export function setUpTaskForm({ send, showProblem }) {
+let stored = [];
+
+// Files from earlier tasks, and files that agents made.
+export function showStored(available) {
+  const seen = (list) => list.map((file) => file.id).join();
+  if (seen(available) === seen(stored) && $("task-stored").options.length) return;
+  stored = available;
+  fillStored();
+}
+
+function fillStored() {
+  const left = stored.filter((file) => !files.some((other) => other.id === file.id));
+  $("task-stored-box").hidden = !left.length;
+  $("task-stored").replaceChildren(el("option", { value: "" }, "Choose a file"),
+    ...left.map((file) => el("option", { value: file.id }, `${file.name} (${sizeOf(file)})`)));
+}
+
+export function setUpTaskForm({ send, showProblem, openFile }) {
   function complain(text) {
     showProblem(text);
     $("problem").scrollIntoView({ block: "center" });
@@ -57,6 +75,22 @@ export function setUpTaskForm({ send, showProblem }) {
     }
   });
 
+  $("task-stored").addEventListener("change", async () => {
+    const chosen = stored.find((file) => file.id === $("task-stored").value);
+    fillStored();
+    if (!chosen) return;
+    if (files.length === MAX_FILES) return complain(`A task can have at most ${MAX_FILES} files.`);
+    if (files.some((other) => other.name === chosen.name)) {
+      return complain(`Another file called ${chosen.name} is already added.`);
+    }
+    try {
+      files.push(await openFile(chosen.id));
+    } catch {
+      return complain(`Cannot open ${chosen.name}.`);
+    }
+    showFiles();
+  });
+
   $("task-by-words").addEventListener("change", showMode);
   $("task-by-choice").addEventListener("change", showMode);
 
@@ -68,8 +102,8 @@ export function setUpTaskForm({ send, showProblem }) {
 
   $("task-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!files.length) return complain("Add at least one file first.");
     const typing = $("task-by-words").checked;
+    if (!typing && !files.length) return complain("Calculations need a file. Add one first.");
     const instructions = typing ? $("task-words").value.trim() : "";
     if (typing && instructions.length < 3) return complain("Type your task first.");
     const document = files.find((file) => file.type === "document");
@@ -82,7 +116,8 @@ export function setUpTaskForm({ send, showProblem }) {
     }
     $("task-submit").disabled = true;
     const job = await send("/jobs", {
-      skill: typing ? "task.plan" : "task.lead", instructions, title: $("task-title").value.trim(), reason: $("task-reason").value.trim(),
+      skill: typing ? "task.plan" : "task.lead", instructions,
+      title: $("task-title").value.trim(), reason: $("task-reason").value.trim(),
       files: files.map((file) => file.id), questions: asked, value: 15,
     });
     $("task-submit").disabled = false;
@@ -110,6 +145,7 @@ function showFiles() {
       showFiles();
     }))));
   $("task-add").disabled = !tables().length;
+  fillStored();
   showQuestions();
 }
 

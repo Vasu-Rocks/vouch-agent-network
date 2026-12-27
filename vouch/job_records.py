@@ -43,6 +43,10 @@ def public_view(conn: sqlite3.Connection, job: sqlite3.Row) -> dict[str, Any]:
     could look up the real work and see which of its two copies is the decoy.
     """
     checking = job["state"] == "checking"
+    result = None if checking or not job["result"] else json.loads(job["result"])
+    if result:
+        # Anyone can read this, so new files are listed here without their contents.
+        result["new_files"] = [new["name"] for new in result["new_files"]]
     review = conn.execute(
         "SELECT stars, comment, weight FROM reviews WHERE job_id = ?", (job["id"],)
     ).fetchone()
@@ -60,7 +64,9 @@ def public_view(conn: sqlite3.Connection, job: sqlite3.Row) -> dict[str, Any]:
         "value": job["value"],
         "state": job["state"],
         "choice": json.loads(job["choice"]),
-        "result": None if checking or not job["result"] else json.loads(job["result"]),
+        "result": result,
+        "proven": bool(result["claims"] or result["quotes"]) if result else None,
+        "changes": files.changes_by(conn, job["id"]),
         "checks": [] if checking else _checks(conn, job["id"]),
         "review": dict(review) if review else None,
         "created_at": job["created_at"],

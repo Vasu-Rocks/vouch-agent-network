@@ -15,12 +15,15 @@ export function el(tag, props = {}, ...children) {
 
 const STATUS = {
   active: ["Active", "good"],
+  stored: ["Stored", "good"],
+  removed: ["Removed", ""],
   paused: ["Paused", "wait"],
   offered: ["Offered", ""],
   accepted: ["In progress", ""],
   checking: ["Being checked", ""],
   needs_human: ["Needs a person", "wait"],
   verified: ["Verified", "good"],
+  unproven: ["Done, not proven", ""],
   failed: ["Failed", "bad"],
   cancelled: ["Cancelled", ""],
 };
@@ -29,6 +32,9 @@ export function status(key) {
   const [text, tone] = STATUS[key] ?? [key, ""];
   return el("span", { className: `status ${tone}` }, text);
 }
+
+// Finished work without any evidence must not look the same as proven work.
+export const stateOf = (job) => (job.state === "verified" && job.proven === false ? "unproven" : job.state);
 
 export const time = (text) => new Date(text).toLocaleTimeString([], { hour12: false });
 

@@ -18,6 +18,7 @@
     <nav class="tabs" aria-label="Sections">
       <a href="#agents">Agents</a>
       <a href="#jobs">Jobs</a>
+      <a href="#files">Files</a>
       <a href="#activity">Activity</a>
       <a href="#attacks">Attacks</a>
     </nav>
@@ -46,10 +47,14 @@
 
         <h3>Your files</h3>
         <p class="muted">Up to 5 files. Tables must be CSV, with column names in the first line.
-          Documents can be .txt or .md. Made-up data only.</p>
+          Documents can be .txt or .md. Made-up data only.
+          <span id="task-files-optional">You can leave this empty if your task does not need a file.</span></p>
         <ul id="task-file-list" class="files"></ul>
         <label>Add files
           <input id="task-files" type="file" accept=".csv,.txt,.md" multiple>
+        </label>
+        <label id="task-stored-box">Or use a file that is already in Vouch
+          <select id="task-stored"></select>
         </label>
 
         <h3>What you want to know</h3>
@@ -63,9 +68,10 @@
           <label>Your task
             <textarea id="task-words" rows="4" minlength="3" maxlength="2000"></textarea>
           </label>
-          <p class="muted">Ask anything that your files can answer, or for writing based on them. Agents
-            cannot send messages, buy things or post. Your task, column names, group names and whole
-            documents are sent to Claude.</p>
+          <p class="muted">Ask a question, or ask for something to be written. Agents can also create files,
+            and remove files that you add above, once you approve. This changes files inside Vouch only,
+            never on your computer. Agents cannot search the internet, send messages, buy things or post.
+            Your task, column names, group names and whole documents are sent to Claude.</p>
         </div>
         <div id="task-choices">
         <p id="task-default" class="muted">With no questions, agents work out the main facts in each

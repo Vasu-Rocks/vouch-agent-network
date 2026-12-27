@@ -25,6 +25,27 @@ Set answers_task to false only if the lines are about something other than the t
 not say what is missing."""
 
 
+JUDGE_WITHOUT_PROOF = """\
+You check another agent's work before a person relies on it. It comes with no proof, so use \
+your own judgement. Do the task in your head first, and compare.
+
+Set does_the_task to false if the work:
+- does something other than what was asked, or leaves part of it out
+- says something you know is wrong, or gives facts about attached files without any proof
+- claims to have done something in the world, such as sending a message
+- creates or removes a file that the task does not ask for, or puts something in a file that \
+the task does not support
+
+"Changes that really happened" comes from the network and is always true. If the work says \
+that a person refused a change to files, that is a good enough answer. Do not object to style. \
+Say why in reason, in one short sentence."""
+
+
+class Opinion(BaseModel):
+    reason: str
+    does_the_task: bool
+
+
 class Problem(BaseModel):
     line: int
     problem: str
@@ -72,3 +93,21 @@ class AIChecker(Checker):
         if not judgement.answers_task:
             return True, "it does not answer the task."
         return False, "Claude judged the wording, and it follows from them."
+
+    def judge_without_proof(self, check: dict[str, Any]) -> tuple[bool | None, str]:
+        work, changes = check["content"], check["changes"]
+        message = f"Task:\n{check['instructions']}\n\nWork:\n{work['text']}"
+        for new in work["new_files"]:
+            message += f"\n\nNew file, {new['name']}:\n<file>\n{new['content']}\n</file>"
+        if work["remove_files"]:
+            message += f"\n\nFiles to remove: {', '.join(work['remove_files'])}"
+        for word, files in changes.items():
+            if files:
+                names = ", ".join(file["name"] for file in files)
+                message += f"\n\nChanges that really happened: {word} {names}"
+        try:
+            opinion = self.ai.ask(JUDGE_WITHOUT_PROOF, message, Opinion)
+        except AIUnavailable as problem:
+            return None, f"I could not judge this, because {problem}."
+        reason = one_line(opinion.reason) or "No reason was given."
+        return not opinion.does_the_task, f"In Claude's opinion: {reason}"

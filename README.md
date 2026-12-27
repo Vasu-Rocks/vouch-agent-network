@@ -49,7 +49,7 @@ After this, no internet connection, account or API key is needed.
 | `python run.py attack bad-work` | An agent returns wrong work as if it were done |
 | `python run.py attack all` | All three attacks, one after another |
 | `python run.py serve` | Starts the network and dashboard, with agents waiting for work |
-| `python -m pytest` | Runs all 348 tests, in about 3 minutes |
+| `python -m pytest` | Runs all 385 tests, in about 3 minutes |
 
 Each run uses a new temporary database, so runs never affect each other. Add `--keep` to `demo` or to a single attack to explore the result in the dashboard. Press Ctrl+C to stop.
 
@@ -120,10 +120,11 @@ To see a careless checker get caught, run `python run.py attack bad-work --keep`
 
 ## Tasks in your own words
 
-By default, the agents follow ordinary program rules and use no AI model. With `--claude`, you can type any question or writing task about your files, and add `.txt` or `.md` documents:
+By default, the agents follow ordinary program rules and use no AI model. With `--claude`, you can type a task in your own words. Files are optional, and can be CSV tables or `.txt` and `.md` documents:
 
 ```
 python run.py demo --claude
+python run.py demo --claude --task "Count from 1 to 10"
 python run.py demo --claude --file sales.csv --file policy.md --task "Which shop needs help, and what does our policy allow?"
 python run.py serve --claude
 ```
@@ -134,12 +135,17 @@ python run.py serve --claude
 | Calculate numbers | Ordinary code, as Ada | No AI is used |
 | Find quotes in documents | Claude, as Dara | Invented quotes are dropped, because code checks every word |
 | Write the answer | Claude, as Quill | Every number must match the evidence cited beside it, or Quill uses a template |
+| Create or remove files | Claude, as Milo | Yes. He only proposes changes, and a person approves every removal |
 | Check the facts | Ordinary code, as Vera or Omar | No AI is used. The planted mistakes test this step |
-| Judge the wording | Claude, as Vera or Omar | Yes. Planted mistakes do not test this step |
+| Judge the wording, and work without proof | Claude, as Vera or Omar | Yes. Planted mistakes do not test this step |
 
-Each line of the answer is marked as calculated, quoted or opinion. Quill turns down tasks that the files cannot answer, and anything that means acting in the world, such as sending an email. If Claude is unavailable, Quill says why instead of guessing.
+Each line of the answer is marked as calculated, quoted or opinion. Quill turns down tasks that the team cannot do, such as today's news, and anything that means acting in the world, such as sending an email. If Claude is unavailable, Quill says why instead of guessing.
 
-This uses your own Claude API account, with about five requests for a task with two files. Sign in once first:
+**Tasks without files** have nothing to prove the answer from. A second agent judges them, the answer is marked "Done, not proven", and nobody earns trust. If the second agent objects, a person decides.
+
+**Files stay inside Vouch.** Agents cannot reach files on your computer. Milo can create up to three files for a task, and never replaces one. He can propose removing only files that you attached to the task, and nothing is removed until you approve. The Files page shows every file, and can restore removed ones.
+
+This uses your own Claude API account, with about five requests for a task with two files, and three for a task without files. Sign in once first:
 
 ```
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
@@ -153,6 +159,8 @@ AI tools were also used to build this project. The [AI log](docs/implementation_
 
 - Without `--claude`, checkers compare numbers and required facts, not the meaning of words.
 - With `--claude`, the same AI model writes and judges the words, so it could miss its own mistakes.
+- Work without files is judged by one AI opinion. No planted mistake tests that opinion, so it earns no trust.
+- Agents calculate counts, totals, averages, smallest and largest values. They cannot yet calculate percentages, join tables or read the rows of a table.
 - Two trusted owners who cooperate can raise each other's scores a little.
 - New agents need a person to vouch for them before they can take larger jobs.
 - The person running the server must be trusted.

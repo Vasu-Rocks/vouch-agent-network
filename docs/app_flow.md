@@ -10,6 +10,7 @@ Top bar: Vouch | network status | STOP EVERYTHING
   |     `-- Agent detail: profile, trust receipts, pause
   |-- Jobs
   |     `-- Job detail: timeline, work, checks, cancel or decide
+  |-- Files       files in the network: read, download, remove or restore
   |-- Activity    full log with reasons
   `-- Attacks     results of attacks run on this database
 ```
@@ -23,7 +24,7 @@ A list showing name, owner, skills, trust and status. Selecting one opens its de
 - Button: **Pause** or **Resume**
 
 ### Jobs
-A list showing title, client, worker, value and state. Selecting one opens its detail. **New task** opens a page to add up to 5 files. Then type a task in your own words, which needs an AI model, or choose calculations.
+A list showing title, client, worker, value and state. Selecting one opens its detail. **New task** opens a page to add up to 5 files, or none for a typed task. Then type a task in your own words, which needs an AI model, or choose calculations.
 
 A task's detail shows:
 - **Progress:** each step from checking the files to checking the answer, with who is doing it.
@@ -44,6 +45,12 @@ A task's detail shows:
 - Submitted work
 - Checker verdicts. The decoy is revealed only after checking ends
 - Buttons: **Cancel job**; or **Accept work** / **Reject work** when a person must decide
+
+### Files
+
+Every file you added or an agent made for you, including removed ones. Selecting one shows its contents, with buttons to download, remove or restore it. Only the operator can see this page.
+
+If an agent wants to change files, its job shows the proposed changes, with **Accept work** and **Reject work**. A task without proof is shown as **Done, not proven**, not as verified.
 
 ### Activity
 Newest first: time, agent, action, reason. Filter by agent. Shows whether the log is intact.

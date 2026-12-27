@@ -110,5 +110,6 @@ def test_typed_tasks_explain_what_they_need(tmp_path):
     result = run("demo", "--task", "What is this?", "--file", str(tmp_path / "a.csv"))
     assert result.returncode == 2
     assert "--task needs --claude" in result.stderr
-    result = run("demo", "--claude", "--task", "What is this?")
-    assert "give both --task and --file" in result.stderr
+    result = run("demo", "--claude", "--file", str(tmp_path / "a.csv"))
+    assert result.returncode == 2
+    assert "say what to do with the file" in result.stderr

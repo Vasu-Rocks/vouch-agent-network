@@ -18,29 +18,36 @@ export function progress(job, jobs, agents) {
     ? ` ${person.name} is paused.` : "");
 
   const typed = job.skill === "task.plan";
-  const hired = new Set(jobs.filter((item) => item.parent_id === job.id).map((item) => item.files[0].id));
+  const children = jobs.filter((item) => item.parent_id === job.id); // Newest first.
+  const changing = children.filter((item) => item.skill === "file.change");
+  const hired = new Set(children.filter((item) => item.skill !== "file.change").map((item) => item.files[0].id));
   const asked = new Set(job.questions.map((question) => question.file));
   // Only the lead knows the plan for a typed task, so show the parts that exist so far.
   const files = job.files.filter((file) => (typed ? hired.has(file.id) : !asked.size || asked.has(file.name)));
-  const parts = files.map((file) => partStep(file, job, jobs, paused));
-  const partsDone = parts.length > 0 && parts.every(([mark]) => mark === "done");
+  const parts = files.map((file) => partStep(`Work out facts from ${file.name}`,
+    children.filter((item) => item.skill !== "file.change" && item.files[0].id === file.id), job, paused));
+  if (changing.length) parts.push(partStep("Change files", changing, job, paused));
+  const partsDone = parts.length > 0 && parts.every(([mark]) => ["done", "stopped"].includes(mark));
 
   const steps = [
-    ["done", "Check the files", `The network accepted ${job.files.map((file) => file.name).join(", ")}.`],
+    ...(job.files.length ? [
+      ["done", "Check the files", `The network accepted ${job.files.map((file) => file.name).join(", ")}.`]] : []),
     job.state === "offered" ? ["now", "Choose a lead", `${lead} was asked.${paused(job.worker)}`]
       : ["done", "Choose a lead", `The network chose ${lead}.`],
     ...(typed ? [[
-      hired.size ? "done" : job.state === "accepted" ? "now" : "waiting", "Plan the task",
-      hired.size ? `${lead} decided which files are needed.` : `${lead} decides what to look up.`,
+      children.length || written ? "done" : job.state === "accepted" ? "now" : "waiting", "Plan the task",
+      children.length ? `${lead} decided what is needed, and who can help.`
+        : written ? `${lead} decided that no help was needed.` : `${lead} decides what is needed.`,
     ]] : []),
     ...parts,
-    written ? ["done", "Write the answer", `${lead} used the checked evidence.`]
+    written ? ["done", "Write the answer", job.proven ? `${lead} used the checked evidence.` : `${lead} wrote it.`]
       : [partsDone && job.state === "accepted" ? "now" : "waiting", "Write the answer",
-        partsDone ? `${lead} is writing.${paused(job.worker)}` : "Starts when every part is done."],
+        partsDone ? `${lead} is writing.${paused(job.worker)}` : typed && !parts.length ? "Starts when the plan is ready." : "Starts when every part is done."],
     {
       checking: ["now", "Check the answer", "A checker is testing it."],
       needs_human: ["now", "Check the answer", "Your decision is needed. Use the buttons above."],
-      verified: ["done", "Check the answer", "It passed."],
+      verified: ["done", "Check the answer",
+        job.proven ? "It passed." : "It was accepted, but there is no proof for it."],
       failed: ["failed", "Check the answer", "It was rejected."],
     }[job.state] ?? ["waiting", "Check the answer", "Starts when the answer is written."],
   ];
@@ -53,10 +60,7 @@ export function progress(job, jobs, agents) {
     })));
 }
 
-function partStep(file, job, jobs, paused) {
-  const name = `Work out facts from ${file.name}`;
-  // Jobs are listed newest first.
-  const attempts = jobs.filter((item) => item.parent_id === job.id && item.files[0].id === file.id);
+function partStep(name, attempts, job, paused) {
   if (!attempts.length) return [job.state === "accepted" ? "now" : "waiting", name, "Nobody is hired yet."];
   const [latest] = attempts;
   const link = el("a", { href: `#jobs/${latest.id}` }, "See the work");
@@ -69,11 +73,11 @@ function partStep(file, job, jobs, paused) {
     accepted: ["now", `${who} is working.${paused(latest.worker)}`],
     checking: ["now", `${who} finished, and a checker is testing it.`],
     needs_human: ["now", "Your decision is needed. Open the work to decide."],
-    verified: ["done", `${who}'s facts passed their check.`],
-    failed: ["now", `${who}'s work failed its check. ${job.worker.name} is looking for someone else.`],
+    verified: ["done", latest.proven ? `${who}'s facts passed their check.` : `${who}'s work was accepted.`],
+    failed: latest.skill === "file.change" ? ["stopped", "You refused this, so no files were changed."] : ["now", `${who}'s work failed its check. ${job.worker.name} is looking for someone else.`],
     cancelled: ["now", `${who} did not do it. ${job.worker.name} is looking for someone else.`],
   }[latest.state];
-  if (["failed", "cancelled"].includes(latest.state) && attempts.length >= ATTEMPTS) {
+  if (mark === "now" && ["failed", "cancelled"].includes(latest.state) && attempts.length >= ATTEMPTS) {
     return ["failed", name, el("span", {},
       `${attempts.length} attempts did not work, so no more will be made. You can cancel the task. `, link)];
   }
@@ -86,6 +90,7 @@ const CITATION = / \[([cq]\d{1,3}(?:, [cq]\d{1,3})*)\]$/;
 const OPINION = " [opinion]";
 
 export function answerWithProof(job, jobs) {
+  if (!job.proven) return unprovenAnswer(job);
   const claims = new Map([...job.result.claims, ...job.result.quotes].map((claim) => [claim.id, claim]));
   const lines = job.result.text.split(/\r?\n/).filter((line) => line.trim());
   const shown = new Set();
@@ -105,6 +110,17 @@ export function answerWithProof(job, jobs) {
   const rest = [...claims.values()].filter((claim) => !shown.has(claim.id));
   if (rest.length) statements.push(withProof("Other facts that were submitted", rest, job, jobs, "rest"));
   return el("div", { className: "answer" }, statements);
+}
+
+// Nothing here can be traced to a file, so say so before anyone relies on it.
+function unprovenAnswer(job) {
+  const passed = job.checks.find((check) => check.verdict === "pass");
+  const who = job.state !== "verified" ? "Nobody has accepted it yet."
+    : passed ? `${passed.checker} judged that it does what was asked, but that is only an opinion.`
+      : "A person accepted it.";
+  return el("div", {},
+    el("div", { className: "typed" }, job.result.text.replaceAll(OPINION, "")),
+    el("p", { className: "muted" }, `This is not proven from a file. ${who}`));
 }
 
 function withProof(statement, claims, job, jobs, index) {

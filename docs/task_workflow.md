@@ -2,6 +2,8 @@
 
 **Status: approved on 27 Dec. Steps 1 to 3 are built. Step 3 has been tested only with a stand-in for Claude. Step 4 is not built.**
 
+**Added later on 27 Dec, at the user's request:** files are optional for typed tasks, and Milo can create files or propose removing them. The rules are in [trd.md](trd.md#changes-to-files).
+
 A person types a task and adds their own files. Nothing about the task or its data is built into the system. The customer reviews become just one example file.
 
 ## What "any task" means

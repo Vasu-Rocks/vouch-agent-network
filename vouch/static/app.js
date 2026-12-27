@@ -2,15 +2,16 @@
 // Names, reasons and work come from agents, so they are only ever shown as text:
 // nothing here uses innerHTML.
 
-import { $, el, entries, facts, sizeOf, status, time } from "./dom.js";
-import { allowTyping, setUpTaskForm } from "./task_form.js";
+import { $, el, entries, facts, sizeOf, stateOf, status, time } from "./dom.js";
+import { allowTyping, setUpTaskForm, showStored } from "./task_form.js";
 import { answerWithProof, progress } from "./task_view.js";
 
 const REFRESH_MS = 1000;
 
 let token = "";
-let data = { agents: [], jobs: [], events: [], attacks: [], network: "", intact: true };
+let data = { agents: [], jobs: [], files: [], events: [], attacks: [], network: "", intact: true };
 let lastSeen = "";
+const contents = new Map(); // What is inside files, by file or job ID. This never changes.
 let activityFilter = "";
 
 // --- Building the page -------------------------------------------------------------
@@ -98,7 +99,7 @@ function jobsPage(id) {
       el("td", {}, el("a", { href: `#jobs/${item.id}` }, item.title), el("br"),
         el("small", {}, `${item.client.name} hired ${item.worker.name}`)),
       el("td", { className: "number" }, String(item.value)),
-      el("td", {}, status(item.state))));
+      el("td", {}, status(stateOf(item)))));
   const newTask = action("New task", "", () => { location.hash = "#jobs/new"; });
   return page("Jobs", newTask,
     rows.length ? table(["Job", "Value", "State"], rows)
@@ -108,8 +109,11 @@ function jobsPage(id) {
 
 function jobDetail(job) {
   const finished = ["verified", "failed", "cancelled"].includes(job.state);
+  const removing = job.result?.remove_files ?? [];
+  const removes = removing.length
+    ? `This removes ${removing.join(", ")} from Vouch. You can restore it on the Files page. ` : "";
   const decide = (accept) => () => ask(accept ? "Accept this work?" : "Reject this work?",
-    accept ? `${job.worker.name} will gain trust.` : `${job.worker.name} will lose trust.`,
+    accept ? `${removes}${job.worker.name} will gain trust.` : `${job.worker.name} will lose trust.`,
     accept ? "Accept work" : "Reject work",
     (reason) => send(`/jobs/${job.id}/decide`, { accept, reason }));
   const buttons = [];
@@ -142,39 +146,112 @@ function jobDetail(job) {
   return el("section", { className: "panel" },
     el("h2", {}, job.title),
     facts([
-      ["State", status(job.state)],
+      ["State", status(stateOf(job))],
       ["Client", agentLink(job.client.id, job.client.name)],
       ["Worker", agentLink(job.worker.id, job.worker.name)],
       ["Value", String(job.value)],
       ...(job.instructions ? [["Task", el("span", { className: "typed" }, job.instructions)]] : []),
       ...(gaveUp && !["verified", "failed"].includes(job.state)
         ? [["Turned down", `${nameOf(gaveUp.actor)}: ${gaveUp.reason}`]] : []),
-      ["Files", job.files.map((file) => `${file.name} (${sizeOf(file)})`).join(", ")],
+      ["Files", job.files.map((file) => `${file.name} (${sizeOf(file)})`).join(", ") || "None"],
+      ...changedFiles(job),
       ...(job.parent_id ? [["Part of", el("a", { href: `#jobs/${job.parent_id}` }, "a larger job")]] : []),
       ...(job.retry_of ? [["Replaces", el("a", { href: `#jobs/${job.retry_of}` }, "a failed job")]] : []),
       ...(job.review ? [["Review", `${job.review.stars} out of 5. ${job.review.comment}`]] : []),
     ]),
+    proposal(job),
     buttons.length ? el("div", { className: "buttons" }, buttons) : null,
     // People want the answer first, once there is one.
     job.result ? [work, steps] : [steps, work],
     el("h3", {}, "Checks"),
     job.checks.length ? entries(job.checks.map((check) => [
-      el("strong", {}, { pass: "Pass", fail: "Fail" }[check.verdict] ?? "Unused"),
+      el("strong", {}, { pass: "Pass", fail: "Fail", unsure: "Unsure" }[check.verdict] ?? "Unused"),
       `${check.checker} on ${check.is_decoy ? "the copy with a planted mistake" : "the real work"}: `,
       check.reason ?? "", el("br"),
       check.is_decoy && check.verdict !== "void" ? decoyResult(check) : null,
     ])) : el("p", { className: "empty" }, ["verified", "failed", "needs_human"].includes(job.state)
-      ? "No checker was available, so a person decides." : "None to show yet."),
+      ? "No checker judged this, so a person decides." : "None to show yet."),
     el("h3", {}, "Who was considered"),
     entries(considered),
     el("h3", {}, "What happened"),
     entries(story));
 }
 
+function changedFiles(job) {
+  const links = (files) => files.flatMap((file, i) => [i ? ", " : "", el("a", { href: `#files/${file.id}` }, file.name)]);
+  return [["Created", "created"], ["Removed", "removed"]]
+    .filter(([, key]) => job.changes[key].length)
+    .map(([label, key]) => [label, el("span", {}, links(job.changes[key]))]);
+}
+
+// What an agent wants to do to files, so that a person can read it before deciding.
+function proposal(job) {
+  if (job.state !== "needs_human" || job.skill !== "file.change") return null;
+  const waiting = contents.get(job.id) ?? [];
+  return el("div", {},
+    el("h3", {}, "Changes waiting for your decision"),
+    job.result.remove_files.map((name) => el("p", {}, "Remove ", el("strong", {}, name))),
+    job.result.new_files.map((name) => el("p", {}, "Create ", el("strong", {}, name))),
+    waiting.map((file) => el("details", { "data-key": `${job.id}-${file.name}` },
+      el("summary", { "data-key": `${job.id}-${file.name}-summary` }, `Read ${file.name}`), contentBox(file.content))));
+}
+
+function contentBox(text) {
+  const limit = 20000;
+  return el("div", {},
+    el("pre", { className: "content typed", tabIndex: 0 }, text.slice(0, limit)),
+    text.length > limit ? el("p", { className: "muted" }, "Only the start is shown. Download the file to see the rest.") : null);
+}
+
 function decoyResult(check) {
   const caught = check.wrong_claims.includes(check.planted_claim);
   return el("span", { className: `status ${caught ? "good" : "bad"}` },
     `${caught ? "Caught" : "Missed"} the planted mistake in ${check.planted_claim}`);
+}
+
+// --- Files ------------------------------------------------------------------------------
+
+function filesPage(id) {
+  if (!token) return [el("div", { className: "heading" }, el("h2", {}, "Files")), hint("Only the operator can see files.")];
+  const file = data.files.find((item) => item.id === id);
+  const madeBy = (item) => data.jobs.find((job) => job.id === item.made_by);
+  const rows = data.files.map((item) =>
+    el("tr", { className: item.id === id ? "selected" : "" },
+      el("td", {}, el("a", { href: `#files/${item.id}` }, item.name), el("br"),
+        el("small", {}, item.made_by ? `Made by ${madeBy(item)?.worker.name ?? "an agent"}` : "Added by you")),
+      el("td", {}, sizeOf(item)),
+      el("td", {}, item.removed ? status("removed") : status("stored"))));
+  return page("Files", null,
+    rows.length ? table(["File", "Size", "State"], rows) : "No files yet. Add one to a task, or ask an agent to create one.",
+    file ? fileDetail(file, madeBy(file)) : hint("Select a file to read, download or remove it."));
+}
+
+function fileDetail(file, job) {
+  const opened = contents.get(file.id);
+  const change = file.removed
+    ? action("Restore file", "", () => ask("Restore this file?", "Tasks can use it again.", "Restore file",
+      (reason) => send(`/files/${file.id}/restore`, { reason })))
+    : action("Remove file", "danger", () => ask("Remove this file?",
+      "New tasks cannot use it. Tasks that already have it can finish. You can restore it later.", "Remove file",
+      (reason) => send(`/files/${file.id}/remove`, { reason })));
+  return el("section", { className: "panel" },
+    el("h2", {}, file.name),
+    facts([
+      ["State", status(file.removed ? "removed" : "stored")],
+      ["Size", sizeOf(file)],
+      ["Added", time(file.created_at)],
+      ...(job ? [["Made by", el("span", {}, `${job.worker.name}. `, el("a", { href: `#jobs/${job.id}` }, "See the work"))]] : []),
+    ]),
+    el("div", { className: "buttons" },
+      opened ? action("Download", "plain", () => download(file.name, opened.content)) : null, change),
+    el("h3", {}, "Contents"),
+    opened ? contentBox(opened.content) : el("p", { className: "empty" }, "Loading…"));
+}
+
+function download(name, text) {
+  const link = el("a", { href: URL.createObjectURL(new Blob([text], { type: "text/plain" })), download: name });
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 // --- Activity ----------------------------------------------------------------------------
@@ -257,7 +334,7 @@ function page(title, button, list, detail) {
 
 function route() {
   const [tab, id] = location.hash.slice(1).split("/");
-  return { tab: ["agents", "jobs", "activity", "attacks"].includes(tab) ? tab : "agents", id };
+  return { tab: ["agents", "jobs", "files", "activity", "attacks"].includes(tab) ? tab : "agents", id };
 }
 
 function render() {
@@ -277,12 +354,13 @@ function render() {
   const active = document.activeElement;
   const key = active?.dataset?.key ?? active?.getAttribute?.("href");
   const pages = {
-    agents: () => agentsPage(id, data.detail), jobs: () => jobsPage(id),
+    agents: () => agentsPage(id, data.detail), jobs: () => jobsPage(id), files: () => filesPage(id),
     activity: activityPage, attacks: attacksPage,
   };
   const isNewTask = tab === "jobs" && id === "new";
   $("new-task").hidden = !isNewTask;
   allowTyping(data.agents.some((a) => a.status === "active" && a.skills.includes("task.plan")));
+  showStored(data.files.filter((file) => !file.removed));
   $("task-submit").disabled = $("task-files").disabled = !token;
   const open = new Set([...$("page").querySelectorAll("details[open]")].map((d) => d.dataset.key));
   $("page").replaceChildren(...(isNewTask ? [] : pages[tab]().filter(Boolean)));
@@ -296,7 +374,8 @@ function render() {
 // --- Talking to the server ---------------------------------------------------------------------
 
 async function get(path) {
-  const response = await fetch(path);
+  const headers = path.startsWith("/operator") ? { "X-Operator-Token": token } : {};
+  const response = await fetch(path, { headers });
   if (!response.ok) throw new Error(`${path} returned ${response.status}`);
   return response.json();
 }
@@ -308,9 +387,11 @@ async function refresh() {
       ["/agents", "/jobs", "/events?limit=500", "/attacks"].map(get));
     const known = tab === "agents" && agents.some((agent) => agent.id === id);
     const detail = known ? await get(`/agents/${id}/trust`) : null;
-    const latest = { agents, jobs, attacks, detail, ...log };
+    const files = token ? await get("/operator/files").catch(() => []) : [];
+    await loadContents(tab, id, jobs, files);
+    const latest = { agents, jobs, files, attacks, detail, ...log };
     if ($("problem").dataset.kind === "connection") showProblem("");
-    const seen = JSON.stringify([latest, tab, id]);
+    const seen = JSON.stringify([latest, tab, id, contents.has(id)]);
     if (seen !== lastSeen) {
       lastSeen = seen;
       data = latest;
@@ -319,6 +400,13 @@ async function refresh() {
   } catch {
     showProblem("Cannot reach the server. Check that run.py is still running. Showing the last known data.", "connection");
   }
+}
+
+async function loadContents(tab, id, jobs, files) {
+  if (!token || contents.has(id)) return;
+  const waiting = jobs.some((job) => job.id === id && job.state === "needs_human" && job.result?.new_files.length);
+  if (tab === "jobs" && waiting) contents.set(id, await get(`/operator/jobs/${id}/new-files`));
+  if (tab === "files" && files.some((file) => file.id === id)) contents.set(id, await get(`/operator/files/${id}`));
 }
 
 function showProblem(text, kind = "action") {
@@ -386,7 +474,7 @@ $("resume").addEventListener("click", () => ask("Resume the network?",
   "Agents can act again. Paused agents stay paused.", "Resume network",
   (reason) => send("/network/resume", { reason })));
 
-setUpTaskForm({ send, showProblem });
+setUpTaskForm({ send, showProblem, openFile: (id) => get(`/operator/files/${id}`) });
 
 // --- Start ----------------------------------------------------------------------------------------------
 

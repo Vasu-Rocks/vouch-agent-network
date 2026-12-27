@@ -14,7 +14,7 @@
 |---|---|
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
-| Done | Phases 0 to 6, and steps 1 to 3 of phase 6b: outside files, the New task page, progress, proof, typed tasks and documents. All 348 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
+| Done | Phases 0 to 6, and steps 1 to 3 of phase 6b: outside files, the New task page, progress, proof, typed tasks and documents. Then, at the user's request, tasks without files, and Milo, who creates and removes files. All 385 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
 | Next | One real `--claude` run once the user has API access. Then phase 6b step 4, after approval, and the report. Also one real `--claude` run once the user has API access |
 | Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/`. Working agents in `agents/`. Attacks in `attacks/`, with results in `docs/attack_results.md`. Demo in `run.py` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
@@ -75,6 +75,7 @@ Requested by the user on 27 Dec, before the report. Design: [task_workflow.md](t
 - [x] Step 1: Outside data (`vouch/files.py`, `vouch/tables.py`)
 - [x] Step 2: Task form (`task_form.js`, `task_view.js`, citations in `agents/definitions.py`)
 - [x] Step 3: Free typing with Claude (`agents/ai*.py`, `vouch/documents.py`)
+- [x] Step 3b: Optional files, and an agent that creates and removes files (`agents/ai_files.py`)
 - [ ] Try step 3 with the real Claude
 - [ ] Step 4: Recheck everything
 
@@ -163,3 +164,5 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 27 Dec | Showing proof | A number was accepted if it matched any claim, even one about something else | Each line must now cite its claims, and Vera checks the numbers against those only |
 | 27 Dec | Letting checkers say "unsure" | The database still refused that verdict, so a check would have crashed | A test found it. Added the verdict to the database rule |
 | 27 Dec | Adding slow AI requests | An agent paused in the middle of a job forgot it after being resumed | Agents now pick up unfinished jobs, with a test |
+| 27 Dec | Requiring a file for every task | "Count 1 to 10" was refused, although the user had asked for any task | The user tried it and noticed. Files are now optional, and such answers are marked as not proven |
+| 27 Dec | Letting agents remove files | If file changes could travel with proven work, they would have passed without a person's approval | File work must contain nothing else, and the network refuses to remove a file unless a person accepted it |

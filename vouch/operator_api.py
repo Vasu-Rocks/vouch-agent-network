@@ -1,5 +1,6 @@
 """Routes for the human operator. They keep working while the network is stopped."""
 
+import json
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
@@ -26,6 +27,35 @@ class Decision(WithReason):
 @router.post("/files", status_code=201)
 def add_file(new: files.NewFile, conn: Conn) -> dict[str, Any]:
     return files.add(conn, new, None)
+
+
+@router.get("/files")
+def list_files(conn: Conn) -> list[dict[str, Any]]:
+    return files.list_all(conn)
+
+
+@router.get("/files/{file_id}")
+def open_file(file_id: str, conn: Conn) -> dict[str, Any]:
+    return files.open_one(conn, file_id)
+
+
+@router.post("/files/{file_id}/remove")
+def remove_file(file_id: str, new: WithReason, conn: Conn) -> list[dict[str, Any]]:
+    files.set_removed(conn, file_id, True, new.reason)
+    return files.list_all(conn)
+
+
+@router.post("/files/{file_id}/restore")
+def restore_file(file_id: str, new: WithReason, conn: Conn) -> list[dict[str, Any]]:
+    files.set_removed(conn, file_id, False, new.reason)
+    return files.list_all(conn)
+
+
+@router.get("/jobs/{job_id}/new-files")
+def read_new_files(job_id: str, conn: Conn) -> list[dict[str, str]]:
+    """What an agent wants to put in new files, to read before accepting them."""
+    result = load(conn, job_id)["result"]
+    return json.loads(result)["new_files"] if result else []
 
 
 @router.post("/jobs", status_code=201, dependencies=[Depends(require_running)])

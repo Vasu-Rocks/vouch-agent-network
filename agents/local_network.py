@@ -102,7 +102,7 @@ class LocalNetwork:
             file_ids.append(result_of(added)["id"])
         job = self.operator(
             "/jobs",
-            "I need an answer from these files.",
+            "I need an answer from these files." if files else "I need this done.",
             skill="task.plan" if instructions else "task.lead",
             title=title,
             files=file_ids,

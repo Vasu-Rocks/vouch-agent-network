@@ -160,7 +160,9 @@ fieldset > .muted { margin-top: 16px; overflow-wrap: anywhere; }
 .files li { display: flex; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
 .files li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
-.typed { white-space: pre-wrap; }
+.typed { white-space: pre-wrap; overflow-wrap: anywhere; }
+.content { max-height: 400px; overflow: auto; margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+#task-stored-box { margin-top: 16px; }
 
 /* Progress and proof */
 .steps { list-style: none; margin: 0; padding: 0; }

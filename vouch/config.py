@@ -9,8 +9,10 @@ REQUEST_MAX_AGE_SECONDS = 60
 # 120 seconds. Nonces must be remembered for longer than that.
 NONCE_KEEP_SECONDS = REQUEST_MAX_AGE_SECONDS * 3
 
-Skill = Literal["table.analyze", "document.read", "task.lead", "task.plan", "work.check"]
-Permission = Literal["data.read", "job.hire", "job.work", "job.check"]
+Skill = Literal[
+    "table.analyze", "document.read", "file.change", "task.lead", "task.plan", "work.check"
+]
+Permission = Literal["data.read", "files.change", "job.hire", "job.work", "job.check"]
 
 # Names the network uses for itself in the activity log.
 RESERVED_NAMES = ("network", "operator", "vouch")
@@ -41,6 +43,7 @@ TRUST_PER_JOB_VALUE = 2
 HIREABLE_SKILLS: dict[str, set[str]] = {
     "table.analyze": {"job.work", "data.read"},
     "document.read": {"job.work", "data.read"},
+    "file.change": {"job.work", "data.read", "files.change"},  # Creates or removes files.
     "task.lead": {"job.work", "job.hire"},  # Leads a task with set questions.
     "task.plan": {"job.work", "job.hire", "data.read"},  # Plans a task typed in words.
 }
@@ -48,4 +51,8 @@ HIREABLE_SKILLS: dict[str, set[str]] = {
 # --- Checking ------------------------------------------------------------------
 
 MIN_CHECKER_TRUST = 40
+
+# Work of these kinds may come without evidence, such as a poem or a new file. A checker
+# then only gives an opinion, so the work earns no trust.
+UNPROVEN_SKILLS = ("task.plan", "file.change")
 CHECKER_PERMISSIONS = {"job.check", "data.read"}

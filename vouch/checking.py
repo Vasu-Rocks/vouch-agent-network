@@ -2,6 +2,9 @@
 
 Each checker gets two copies of the work in random order. One has a planted
 mistake. The checker must name the claims it thinks are wrong in each copy.
+
+Some work has no evidence, such as a poem or a new file. Nobody can plant a mistake that
+is certain to be wrong in it, so one checker gives an opinion, and no trust is earned.
 """
 
 import json
@@ -13,8 +16,8 @@ from typing import Annotated, Any, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from vouch import events, registry, trust
-from vouch.config import CHECKER_PERMISSIONS, MIN_CHECKER_TRUST
+from vouch import events, files, registry, trust
+from vouch.config import CHECKER_PERMISSIONS, MIN_CHECKER_TRUST, UNPROVEN_SKILLS
 from vouch.db import transaction
 from vouch.decoys import make_decoy
 from vouch.job_records import load, name_of, require_state, set_state
@@ -62,7 +65,8 @@ def start_round(conn: sqlite3.Connection, job_id: str) -> None:
     """Send the work to a random unused checker, or to a person if there is none."""
     job = load(conn, job_id)
     work = Work.model_validate_json(job["result"])
-    if not (work.claims or work.quotes):
+    proven = bool(work.claims or work.quotes)
+    if not proven and job["skill"] not in UNPROVEN_SKILLS:
         _ask_a_person(conn, job_id, "This work gives no evidence, so only a person can judge it.")
         return
     checkers = _suitable_checkers(conn, job)
@@ -74,8 +78,10 @@ def start_round(conn: sqlite3.Connection, job_id: str) -> None:
     round_number = conn.execute(
         "SELECT COALESCE(MAX(round), 0) + 1 FROM checks WHERE job_id = ?", (job_id,)
     ).fetchone()[0]
-    decoy, planted_claim = make_decoy(work)
-    for content, planted in ((work, None), (decoy, planted_claim)):
+    copies: list[tuple[Work, str | None]] = [(work, None)]
+    if proven:
+        copies.append(make_decoy(work))
+    for content, planted in copies:
         conn.execute(
             """INSERT INTO checks (id, job_id, checker_id, round, is_decoy, planted_claim,
                                    content, created_at)
@@ -117,6 +123,8 @@ def waiting_for(conn: sqlite3.Connection, checker_id: str) -> list[dict[str, Any
             **dict(row),
             "content": json.loads(row["content"]),
             "questions": json.loads(row["questions"]),
+            # What the network itself did to files, so that nobody has to take the worker's word.
+            "changes": files.changes_by(conn, row["job_id"]),
         }
         for row in rows
     ]
@@ -151,13 +159,15 @@ def submit_verdict(
             actor=checker["id"],
             action="check.submitted",
             subject=check["job_id"],
-            reason=f"{checker['name']} finished one of its two checks.",
+            reason=f"{checker['name']} finished a check.",
         )
         unfinished = conn.execute(
             "SELECT 1 FROM checks WHERE job_id = ? AND round = ? AND verdict IS NULL",
             (check["job_id"], check["round"]),
         ).fetchone()
-        if unfinished is None:
+        if not (content["claims"] or content["quotes"]):
+            _finish_opinion(conn, checker, check["job_id"], content, new.verdict)
+        elif unfinished is None:
             _finish_round(conn, check["job_id"])
 
 
@@ -214,21 +224,48 @@ def _finish_round(conn: sqlite3.Connection, job_id: str) -> None:
         _ask_a_person(conn, job_id, "Two checkers found mistakes, but both missed the decoy.")
 
 
+def _finish_opinion(
+    conn: sqlite3.Connection,
+    checker: dict[str, Any],
+    job_id: str,
+    content: dict[str, Any],
+    verdict: str,
+) -> None:
+    if verdict != "pass":
+        word = "found a problem with" if verdict == "fail" else "could not judge"
+        _ask_a_person(conn, job_id, f"{checker['name']} {word} this work, which has no proof.")
+    elif content["remove_files"]:
+        _ask_a_person(conn, job_id, "Removing files always needs a person's approval.")
+    else:
+        reason = f"{checker['name']} judged that it does what was asked. It is not proven, "
+        settle(conn, job_id, True, f"{reason}so it earns no trust.", earns_trust=False)
+
+
 # --- Endings ---------------------------------------------------------------------
 
 
 def settle(
-    conn: sqlite3.Connection, job_id: str, accepted: bool, reason: str, actor: str = "network"
+    conn: sqlite3.Connection,
+    job_id: str,
+    accepted: bool,
+    reason: str,
+    actor: str = "network",
+    earns_trust: bool = True,
 ) -> None:
-    """Finish a job as verified or failed, and change the worker's trust to match."""
+    """Finish a job as verified or failed, and change files and the worker's trust to match."""
     job = load(conn, job_id)
+    work = Work.model_validate_json(job["result"])
+    if accepted and work.remove_files and actor != trust.OPERATOR:
+        raise RuntimeError("Only a person can approve removing files")
     void_unfinished(conn, job_id)
     state = "verified" if accepted else "failed"
     set_state(conn, job_id, state)
     events.record(conn, actor=actor, action=f"job.{state}", subject=job_id, reason=reason)
     if accepted:
+        files.apply_changes(conn, job, work)
+    if accepted and earns_trust:
         trust.work_verified(conn, job["worker_id"], job["client_id"], job["value"], job_id)
-    else:
+    elif not accepted:
         trust.work_failed(conn, job["worker_id"], job["value"], job_id)
 
 

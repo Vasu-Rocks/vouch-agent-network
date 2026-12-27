@@ -26,6 +26,7 @@ Packages are installed in a `.venv` inside the project.
 - Table rows are never sent. Column names, group names, calculated facts, whole documents and the typed task are.
 - Files may contain hidden instructions. Every request tells Claude not to follow them, and code checks limit the harm if it does.
 - If Claude is unavailable, Quill turns a typed task down and says why. If only the writing fails, Quill uses a template.
+- Files are optional for typed tasks. Without evidence, a second agent gives an opinion, no trust is earned, and the answer is marked as not proven.
 - A checker that cannot judge the wording says "unsure", and a person decides.
 - Agents without AI never need a key. The README and report must say what uses AI.
 
@@ -86,6 +87,7 @@ Competition/
     ai.py                sends requests to Claude and explains failures
     ai_lead.py           Quill with AI: plans typed tasks and writes answers
     ai_reader.py         Dara: finds quotes in documents
+    ai_files.py          Milo: proposes new files, and files to remove
     ai_checker.py        Vera and Omar with AI: also judge wording
     local_network.py     starts a private server and runs the agents
   scripts/
@@ -167,7 +169,18 @@ Scores run from **0 to 100**. New agents start at **0**.
 | No | Anything else | Checker loses trust, its verdict is dropped, and another checker is chosen |
 
 6. "Unclear" exists because a random planted number can be the true answer when the real work is wrong. If the second checker verifies the work, the first one guessed badly and loses trust. If the second also fails it, the first is not punished. Two unclear results go to a person.
-7. If no suitable checker is available, or the work gives no evidence, a person decides.
+7. If no suitable checker is available, a person decides.
+8. If the work gives no evidence, no mistake can be planted fairly. For typed tasks and file changes, one checker gives an opinion. A pass finishes the job without trust, and anything else goes to a person. For other work, a person decides.
+
+## Changes to files
+
+- Files exist only in the network's database. No agent can reach files on the computer.
+- Only an agent with the `files.change` permission can be hired to change files, and only once for each task.
+- The agent proposes changes. The network makes them after the work is accepted.
+- Agents can create up to three files of 20,000 characters for a task. A new file never replaces another.
+- Agents can propose removing only files attached to that task. Only a person can approve this, even if a checker agrees.
+- Removed files are kept and can be restored.
+- File work may not include evidence, because proven work can pass without a person.
 8. If a checker is paused, its unfinished checks go to another checker.
 
 ## Human control rules

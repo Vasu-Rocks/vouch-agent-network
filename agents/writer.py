@@ -73,12 +73,18 @@ def _compare(group: list[dict[str, Any]]) -> str:
 
 @dataclass
 class Part:
-    """What one other agent is asked to do, always with a single file."""
+    """What one other agent is asked to do. Work on facts always uses a single file."""
 
-    file: dict[str, Any]
+    files: list[dict[str, Any]]
     skill: str = "table.analyze"
     questions: list[Question] = field(default_factory=list)
     instructions: str = ""
+
+    def matches(self, job: dict[str, Any]) -> bool:
+        """Is this hired job an attempt at this part?"""
+        if self.skill == "file.change" or job["skill"] == "file.change":
+            return self.skill == job["skill"]
+        return job["files"][0]["id"] == self.files[0]["id"]
 
 
 class Writer(Agent):
@@ -88,7 +94,7 @@ class Writer(Agent):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        # Parts with nobody left to hire, as (job, file). Searching again every turn would
+        # Parts with nobody left to hire, as (job, file or skill). Searching again every turn would
         # only fill the activity log, so these wait for the operator to cancel the job.
         self.stuck: set[tuple[str, str]] = set()
 
@@ -106,13 +112,20 @@ class Writer(Agent):
         questions = job["questions"]
         asked = {q["file"] for q in questions}
         return [
-            Part(file, questions=[q for q in questions if q["file"] == file["name"]])
+            Part([file], questions=[q for q in questions if q["file"] == file["name"]])
             for file in job["files"]
             if not asked or file["name"] in asked
         ]
 
-    def compose(self, job: dict[str, Any], evidence: dict[str, Any]) -> tuple[str, str]:
-        """Return the answer's text, and a sentence on how it was written."""
+    def last_part(self, job: dict[str, Any], evidence: dict[str, Any]) -> Part | None:
+        """A part that can start only once the facts are known. Most tasks have none."""
+        return None
+
+    def compose(self, job: dict[str, Any], evidence: dict[str, Any]) -> tuple[str, str] | None:
+        """Return the answer's text, and a sentence on how it was written.
+
+        Return None after giving the job up.
+        """
         text = write_answer(evidence["claims"], job["questions"], evidence["quotes"])
         return text, f"I wrote the answer from {len(evidence['claims'])} checked claims."
 
@@ -134,17 +147,9 @@ class Writer(Agent):
         if parts is None:
             return True
         hired = [j for j in jobs if j["parent_id"] == job["id"]]
-        done = []
-        for part in parts:
-            attempts = [j for j in hired if j["files"][0]["id"] == part.file["id"]]
-            latest = attempts[0] if attempts else None
-            if latest is None or latest["state"] in ("failed", "cancelled"):
-                if self._hire(job, part, latest, len(attempts)):
-                    return True
-            elif latest["state"] == "verified":
-                done.append(latest)
+        done, acted = self._progress(job, parts, hired)
         if len(done) < len(parts):
-            return False  # Someone else is working on it.
+            return acted  # Otherwise someone else is working on it.
 
         for part in done:
             if part["review"] is None:
@@ -160,10 +165,36 @@ class Writer(Agent):
             ]
             for kind in ("claims", "quotes")
         }
-        text, reason = self.compose(job, evidence)
+        last = self.last_part(job, evidence)
+        if last:
+            made, acted = self._progress(job, [last], hired)
+            if not made:
+                return acted
+        written = self.compose(job, evidence)
+        if written is None:
+            return True
+        text, reason = written
         work = {"text": text, **evidence}
         self.post(f"/jobs/{job['id']}/submit", {"work": work, "reason": reason})
         return True
+
+    def _progress(
+        self, job: dict[str, Any], parts: list[Part], hired: list[dict[str, Any]]
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """Return the jobs that are done, and whether someone was just hired."""
+        done = []
+        for part in parts:
+            attempts = [j for j in hired if part.matches(j)]
+            latest = attempts[0] if attempts else None
+            state = latest["state"] if latest else None
+            # If a person refused a change to files, do not ask them again.
+            refused = part.skill == "file.change" and state == "failed"
+            if state == "verified" or refused:
+                done.append(latest)
+            elif state in (None, "failed", "cancelled"):
+                if self._hire(job, part, latest, len(attempts)):
+                    return done, True
+        return done, False
 
     def _hire(
         self,
@@ -172,24 +203,26 @@ class Writer(Agent):
         previous: dict[str, Any] | None,
         attempts: int,
     ) -> bool:
-        key = (job["id"], part.file["id"])
+        key = (job["id"], part.files[0]["id"] if part.skill != "file.change" else part.skill)
         if key in self.stuck:
             return False
         worker = self._find(part.skill) if attempts < MAX_ATTEMPTS else None
         if worker is None:
             self.stuck.add(key)
             return False
-        name = part.file["name"]
+        need = "help with files"
+        if part.skill != "file.change":
+            need = f"facts from {part.files[0]['name']}"
         request = {
             "worker_id": worker["id"],
             "skill": part.skill,
-            "title": f"Facts from {name}"[:120],
-            "files": [part.file["id"]],
+            "title": f"{need[0].upper()}{need[1:]}"[:120],
+            "files": [file["id"] for file in part.files],
             "questions": part.questions,
             "instructions": part.instructions,
             "value": PART_VALUE,
             "parent_id": job["id"],
-            "reason": f"I need facts from {name}. {worker['name']} has the most trust "
+            "reason": f"I need {need}. {worker['name']} has the most trust "
             f"({worker['trust']:g}) of the suitable agents.",
         }
         if previous and previous["state"] == "failed":
