@@ -14,9 +14,9 @@
 |---|---|
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
-| Done | Phases 0 to 4. All 209 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
-| Next | Phase 5, after approval. Also one real `--claude` run once the user has API access |
-| Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/`. Working agents in `agents/`. Demo in `run.py` |
+| Done | Phases 0 to 5. All 218 tests pass. Quill can write with Claude (`--claude`). This is tested with a stand-in, and not yet with the real API |
+| Next | Phase 6, after approval. Also one real `--claude` run once the user has API access |
+| Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/`. Working agents in `agents/`. Attacks in `attacks/`, with results in `docs/attack_results.md`. Demo in `run.py` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
 
 ## Phases
@@ -58,9 +58,9 @@
 **Done when:** one command completes the task offline and prints the brief and trust changes.
 
 ### Phase 5: Three attacks
-- [ ] Build each attack and its command
-- [ ] Measure the two-owner cooperation limit
-- [ ] Record the real results
+- [x] Build each attack and its command
+- [x] Measure the two-owner cooperation limit
+- [x] Record the real results (`docs/attack_results.md`)
 
 **Done when:** each attack runs separately and reports what was tried, the response and trust before and after.
 
@@ -142,3 +142,4 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 27 Dec | Writing the agent tests | The test for incomplete work passed for the wrong reason, because the checker noticed a different problem | Added a direct test that submits one true but useless claim |
 | 27 Dec | Adding Claude to Quill | A broken Claude sign-in would have crashed the demo, because the package failed before the error handling began | Moved that step inside the error handling and added a test |
 | 27 Dec | Writing the checking tests | One test failed about once in 90 runs, because a random planted number was sometimes the true answer | Traced the cause, confirmed the rate, and fixed both planted numbers in that test. The network itself had acted correctly |
+| 27 Dec | Writing the attack reports | Some explanations were fixed text, so a report could have claimed a defence worked after it broke | Reports now quote the network's own reasons. Tests break defences and confirm that the report admits it |

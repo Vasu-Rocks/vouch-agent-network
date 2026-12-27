@@ -102,6 +102,10 @@ class LocalNetwork:
     def trust(self, agent: Agent) -> float:
         return result_of(self.http.get(f"/agents/{agent.id}"))["trust"]
 
+    def last_receipt(self, agent: Agent) -> dict[str, Any]:
+        """The latest change to an agent's trust, with the network's reason for it."""
+        return result_of(self.http.get(f"/agents/{agent.id}/trust"))["receipts"][0]
+
     def log(self) -> dict[str, Any]:
         return result_of(self.http.get("/events?limit=500"))
 

@@ -4,6 +4,11 @@
     python run.py demo --keep    the same, then keep the server open
     python run.py serve          start the network with agents waiting for work
 
+    python run.py attack impersonation
+    python run.py attack fake-reviews
+    python run.py attack bad-work
+    python run.py attack all
+
 Add --claude to let Quill write with Claude. This uses your Claude API account.
 """
 
@@ -16,8 +21,15 @@ from agents.claude_writer import ClaudeWriter
 from agents.client import Agent
 from agents.local_network import LocalNetwork, run_agents, run_until_quiet
 from agents.writer import Writer
+from attacks import bad_work, fake_reviews, impersonation
+from attacks.report import Report
 
 DEFAULT_PORT = 8000
+ATTACKS = {
+    "impersonation": impersonation.run,
+    "fake-reviews": fake_reviews.run,
+    "bad-work": bad_work.run,
+}
 
 
 def add_team(net: LocalNetwork, use_claude: bool) -> list[Agent]:
@@ -73,6 +85,25 @@ def demo(net: LocalNetwork, use_claude: bool) -> list[Agent]:
     return team
 
 
+def attack(names: list[str]) -> None:
+    """Run each attack on its own new network, so they cannot affect each other."""
+    reports: list[Report] = []
+    for name in names:
+        with LocalNetwork() as net:
+            report = ATTACKS[name](net)
+            intact = net.log()["intact"]
+        report.show()
+        print(f"Activity log intact: {'yes' if intact else 'NO'}")
+        reports.append(report)
+
+    heading("What got through")
+    for report in reports:
+        for step in report.got_through:
+            print(f"{report.name}: {step.tried}")
+    if not any(report.got_through for report in reports):
+        print("Nothing.")
+
+
 def keep_running(net: LocalNetwork, agents: list[Agent]) -> None:
     print(f"\nRunning at {net.url}. The API guide is at {net.url}/docs")
     print(f"Operator token (keep it private): {net.token}")
@@ -91,12 +122,18 @@ def main() -> None:
     demo_command = commands.add_parser("demo", help="three agents complete one task")
     demo_command.add_argument("--keep", action="store_true", help="keep the server open after")
     serve_command = commands.add_parser("serve", help="start the network and wait for work")
+    attack_command = commands.add_parser("attack", help="attack the network and show the result")
+    attack_command.add_argument("name", choices=[*ATTACKS, "all"])
     for command in (demo_command, serve_command):
         command.add_argument("--port", type=int, default=DEFAULT_PORT)
         command.add_argument(
             "--claude", action="store_true", help="let Quill write with Claude (uses your account)"
         )
     args = parser.parse_args()
+
+    if args.command == "attack":
+        attack(list(ATTACKS) if args.name == "all" else [args.name])
+        return
 
     stays_open = args.command == "serve" or args.keep
     with LocalNetwork(args.port if stays_open else 0) as net:
