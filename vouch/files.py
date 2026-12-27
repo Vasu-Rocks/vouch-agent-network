@@ -14,7 +14,7 @@ from fastapi import HTTPException
 from vouch import events, registry, trust
 from vouch.db import transaction
 from vouch.documents import Document, read_document
-from vouch.tables import BadFile, Table, groups_in, read_table
+from vouch.tables import BadFile, Table, groups_in, read_table, refuse_formulas
 from vouch.work import NewFile, Work
 
 MAX_FILES_PER_JOB = 5
@@ -225,7 +225,12 @@ def check_changes(conn: sqlite3.Connection, job: sqlite3.Row, work: Work) -> Non
     if work.claims or work.quotes or not changes:
         raise HTTPException(422, "This job must propose file changes, and nothing else")
     for new in work.new_files:
-        _checked(new)
+        file = _checked(new)
+        if isinstance(file, Table):
+            try:
+                refuse_formulas(file)
+            except BadFile as error:
+                raise HTTPException(422, str(error)) from error
         if len(new.content) > MAX_NEW_FILE_CHARACTERS:
             limit = f"{MAX_NEW_FILE_CHARACTERS:,}"
             raise HTTPException(422, f"Agents can create files of at most {limit} characters")

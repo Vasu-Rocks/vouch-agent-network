@@ -1,10 +1,12 @@
 """The format of questions about tables, and of the work that answers them."""
 
 import json
+import re
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
+from vouch.documents import MAX_QUOTE_CHARACTERS
 from vouch.tables import DATE, MAX_CHARACTERS, to_number
 
 # Used in a verdict when the text itself is wrong, not one of the claims.
@@ -15,7 +17,13 @@ MAX_CLAIMS = 60  # Enough for a final answer that combines several files.
 MAX_QUOTES = 50
 MAX_NEW_FILES = 3
 
-FILE_NAME = r"^[^\\/:*?<>|\x00-\x1f]+\.(?i:csv|txt|md)$"
+# Without symbols that mean something to a computer, or hidden characters that can make
+# a name look like another one.
+FILE_NAME = re.compile(
+    r"[^\\/:*?<>|\x00-\x1f\x7f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]+"
+    r"\.(csv|txt|md)",
+    re.IGNORECASE,
+)
 
 Reason = Annotated[str, Field(min_length=3, max_length=300)]
 Number = Annotated[float, Field(ge=-1e14, le=1e14, strict=True)]
@@ -65,13 +73,22 @@ class Quote(BaseModel):
 
     id: Annotated[str, Field(pattern=r"^q[0-9]{1,3}$")]
     file: Name
-    quote: Annotated[str, Field(min_length=1, max_length=1000)]
+    quote: Annotated[str, Field(min_length=1, max_length=MAX_QUOTE_CHARACTERS)]
+
+
+def _allowed_name(name: str) -> str:
+    if not FILE_NAME.fullmatch(name):
+        raise ValueError(
+            "A file name must end in .csv, .txt or .md, without hidden characters or any of "
+            "these: \\ / : * ? < > |"
+        )
+    return name
 
 
 class NewFile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: Annotated[str, Field(max_length=100, pattern=FILE_NAME)]
+    name: Annotated[str, Field(max_length=100), AfterValidator(_allowed_name)]
     content: Annotated[str, Field(max_length=MAX_CHARACTERS)]
 
 

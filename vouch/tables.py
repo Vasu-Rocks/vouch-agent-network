@@ -24,6 +24,10 @@ SMALLEST_STEP = Decimal("0.0001")
 DATE = re.compile(r"\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])", re.ASCII)
 
 
+# Cells that a spreadsheet program may run instead of showing. "-5" and "+91 98765" are fine.
+FORMULA = re.compile(r"=|[+@-].*[(|!]", re.DOTALL)
+
+
 class BadFile(ValueError):
     """The file cannot be used. The message explains why, for a person to read."""
 
@@ -74,6 +78,14 @@ def read_table(name: str, content: str) -> Table:
     if not rows:
         raise BadFile(f"{name} has no rows under its header.")
     return Table(name, {column: _kind(rows, column) for column in header}, rows)
+
+
+def refuse_formulas(table: Table) -> None:
+    """For tables that agents make. A person's own files are theirs to decide about."""
+    for row in [dict.fromkeys(table.kinds), *table.rows]:
+        for cell in [*row.keys(), *row.values()]:
+            if cell and FORMULA.match(cell):
+                raise BadFile(f"{table.name} has a cell that a spreadsheet program could run.")
 
 
 def groups_in(kinds: dict[str, str], rows: list[dict[str, str]]) -> dict[str, list[str]]:

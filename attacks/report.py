@@ -78,7 +78,7 @@ def refusal_from(action: Callable[[], Any]) -> str | None:
     try:
         action()
     except Refused as refused:
-        return f"Refused ({refused.status}): {refused.detail}."
+        return f"Refused ({refused.status}): {refused.detail.rstrip('.')}."
     return None
 
 

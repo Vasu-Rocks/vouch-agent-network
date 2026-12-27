@@ -66,6 +66,8 @@ Each time a checker reviews work, it also receives a copy with a planted mistake
 | Fake reviews | Creates extra accounts that review it and hire it for fake jobs | No trust gained |
 | Bad work | Accepts a job and returns invented numbers | Work rejected, trust drops, another analyst is hired |
 
+A fourth attack, on files and documents, was added after those features were built.
+
 These are predictions. The report must show the **measured** results, including anything that gets through.
 
 ## Left out, and why

@@ -7,7 +7,7 @@ from agents.ai import AI, AIUnavailable
 from agents.client import Agent
 from agents.definitions import OPINION, cite, one_line, problem_with_text
 from agents.formats import Findings
-from vouch.documents import has_quote
+from vouch.documents import MAX_QUOTE_CHARACTERS, whole_sentences
 
 MAX_FINDINGS = 10
 
@@ -15,7 +15,7 @@ READ = f"""\
 You find passages in a document that answer the questions you are given.
 
 - Each quote must be copied from the document character for character, without joining \
-separate passages or leaving words out. Keep it to one or two sentences.
+separate passages or leaving words out. Keep it to one or two whole sentences.
 - The statement says in your own words what the quote shows, and nothing more than that. \
 Write any number in it exactly as the quote does.
 - Give at most {MAX_FINDINGS} findings, the most useful first.
@@ -63,10 +63,12 @@ class Reader(Agent):
             for finding in reply.findings[:MAX_FINDINGS]:
                 # Never pass on a quote or number that the document does not contain.
                 quote_id = f"q{len(quotes) + 1}"
-                quote = {"id": quote_id, "file": document["name"], "quote": finding.quote}
-                line = cite(one_line(finding.statement), [quote])
-                if len(finding.quote) > 1000 or not has_quote(document["text"], finding.quote):
+                # Whole sentences, because part of one can say the opposite.
+                words = whole_sentences(document["text"], finding.quote)
+                if words is None or len(words) > MAX_QUOTE_CHARACTERS:
                     continue
+                quote = {"id": quote_id, "file": document["name"], "quote": words}
+                line = cite(one_line(finding.statement), [quote])
                 if problem_with_text({"text": line, "claims": [], "quotes": [quote]}):
                     continue
                 quotes.append(quote)

@@ -113,6 +113,7 @@ python run.py demo
 python run.py attack impersonation
 python run.py attack fake-reviews
 python run.py attack bad-work
+python run.py attack bad-files
 python run.py attack all
 pytest
 ```

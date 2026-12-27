@@ -36,7 +36,7 @@ from agents.client import Agent, Refused
 from agents.definitions import describe, one_line
 from agents.local_network import LocalNetwork, run_agents, run_until_quiet
 from agents.writer import Writer
-from attacks import bad_work, fake_reviews, impersonation
+from attacks import bad_files, bad_work, fake_reviews, impersonation
 from attacks.report import Report
 
 DEFAULT_PORT = 8000
@@ -44,6 +44,7 @@ ATTACKS = {
     "impersonation": impersonation.run,
     "fake-reviews": fake_reviews.run,
     "bad-work": bad_work.run,
+    "bad-files": bad_files.run,
 }
 
 

@@ -415,6 +415,13 @@ function showProblem(text, kind = "action") {
   $("problem").hidden = !text;
 }
 
+function whyRefused(status, detail) {
+  if (typeof detail === "string") return `${detail.replace(/\.$/, "")}.`;
+  // This server always explains itself in words, so an older one must still be running.
+  if (status < 500) return "This page is newer than the server. Stop run.py, start it again and open the new link.";
+  return "The server had an unexpected problem. The window where run.py is running shows the details.";
+}
+
 // Returns the server's answer, or null if nothing was changed.
 async function send(path, body) {
   let result = null;
@@ -429,7 +436,7 @@ async function send(path, body) {
       result = await response.json();
     } else {
       const { detail } = await response.json().catch(() => ({}));
-      showProblem(`Nothing was changed. ${typeof detail === "string" ? detail.replace(/\.$/, "") : "The server refused the request"}.`);
+      showProblem(`Nothing was changed. ${whyRefused(response.status, detail)}`);
       if (response.status === 401) {
         token = "";
         sessionStorage.removeItem("token");

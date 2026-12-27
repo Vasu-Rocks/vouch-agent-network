@@ -7,12 +7,14 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Query
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from vouch import agent_api, db, events, operator_api, registry, trust
 from vouch.deps import Conn, require_running
 from vouch.job_records import load, public_view
+from vouch.problems import refuse_invalid
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -44,6 +46,7 @@ def create_app(
         raise ValueError("The operator token must have at least 16 characters")
     db.create_tables(db_path)
     app = FastAPI(title="Vouch")
+    app.add_exception_handler(RequestValidationError, refuse_invalid)
     app.state.db_path = db_path
     app.state.operator_token = operator_token
     app.state.clock = clock

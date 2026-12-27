@@ -10,7 +10,7 @@ from typing import Any
 
 from agents.client import Agent
 from agents.definitions import Question, Table, default_questions, describe, problem_with_text
-from vouch.documents import has_quote
+from vouch.documents import whole_sentences
 from vouch.tables import to_number
 from vouch.work import TEXT, problem_with, question_key
 
@@ -129,8 +129,11 @@ def find_mistakes(
         data.close()
 
     for quote in work.get("quotes", []):
-        if not has_quote(documents.get(quote["file"], ""), quote["quote"]):
+        whole = whole_sentences(documents.get(quote["file"], ""), quote["quote"])
+        if whole is None:
             mistakes[quote["id"]] = f"{quote['id']} is not in {quote['file']}"
+        elif whole != " ".join(quote["quote"].split()):
+            mistakes[quote["id"]] = f"{quote['id']} leaves out part of a sentence: '{whole}'"
 
     problem = problem_with_text(work, asked, instructions)
     if problem:

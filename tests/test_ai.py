@@ -226,7 +226,7 @@ def test_quill_uses_the_template_when_the_writing_is_not_safe(net, cast, write):
     task = office.run()
     assert task["state"] == "verified"
     assert "lowest for Breeze Fan (2.98). [c1, c2, c3, c4]" in task["result"]["text"]
-    assert "within 30 days of delivery for a full refund\u201d [q1]" in task["result"]["text"]
+    assert "within 30 days of delivery for a full refund.\u201d [q1]" in task["result"]["text"]
     assert "I used my own template, because" in office.reasons("job.submitted")[0]
 
 
@@ -334,17 +334,19 @@ def test_chosen_calculations_still_work_with_an_ai_team(net, cast, reviews, ques
 @pytest.mark.parametrize(
     "change, blamed",
     [
-        ({"quote": "within 31 days"}, "q1"),
-        ({"quote": "in 30 days"}, "q1"),
-        ({"quote": "ithin 30 days"}, "q1"),  # Parts of words do not count.
-        ({"quote": "within 30 day"}, "q1"),
-        ({"quote": "of delivery", "file": "other.md"}, "q1"),
-        ({"quote": "of delivery"}, "text"),  # Real words, but they do not contain 30.
+        ({"quote": "Return it within 31 days."}, "q1"),
+        ({"quote": "Return it in 30 days."}, "q1"),
+        ({"quote": "eturn it within 30 days."}, "q1"),  # Parts of words do not count.
+        ({"quote": "return gifts."}, "q1"),  # Nor do parts of sentences.
+        ({"quote": "Return it within 30 days"}, "q1"),
+        ({"quote": "Return it within 30 days.", "file": "other.md"}, "q1"),
+        ({"quote": "You cannot return gifts."}, "text"),  # Real words, but without 30.
     ],
 )
 def test_checker_finds_bad_quotes(change, blamed):
-    files = [{"name": "p.md", "kinds": {}, "text": "Return it within 30\n  days of delivery."}]
-    quote = {"id": "q1", "file": "p.md", "quote": "within 30 days"}
+    text = "Return it within 30\n  days. You cannot return gifts."
+    files = [{"name": "p.md", "kinds": {}, "text": text}]
+    quote = {"id": "q1", "file": "p.md", "quote": "Return it within 30 days."}
     work = {"text": "You have 30 days. [q1]", "claims": [], "quotes": [quote]}
     assert find_mistakes(files, work, (), "How long?") == {}
     bad = copy.deepcopy(work)

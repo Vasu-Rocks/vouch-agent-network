@@ -16,7 +16,7 @@ from agents.definitions import one_line
 from agents.formats import Changes, ProposedFile
 from vouch.documents import read_document
 from vouch.files import MAX_NEW_FILE_CHARACTERS
-from vouch.tables import BadFile, read_table
+from vouch.tables import BadFile, read_table, refuse_formulas
 from vouch.work import MAX_NEW_FILES, NewFile
 
 CHANGE = f"""\
@@ -90,8 +90,10 @@ def checked(new: ProposedFile) -> dict[str, str]:
     """The network checks this too, but here the reason can be explained."""
     try:
         file = NewFile(name=new.name, content=new.content)
-        read = read_table if file.name.lower().endswith(".csv") else read_document
-        read(file.name, file.content)
+        if file.name.lower().endswith(".csv"):
+            refuse_formulas(read_table(file.name, file.content))
+        else:
+            read_document(file.name, file.content)
     except ValidationError as error:
         raise AIUnavailable("the AI model gave a file a name that is not allowed") from error
     except BadFile as error:

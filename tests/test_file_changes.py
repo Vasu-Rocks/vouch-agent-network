@@ -163,6 +163,7 @@ def test_nothing_is_created_before_the_work_is_accepted(net, cast):
         ([{"name": "../evil.md", "content": "x"}], "name that is not allowed"),
         ([{"name": "run.exe", "content": "x"}], "name that is not allowed"),
         ([{"name": "a.csv", "content": "a,b\n1\n"}], "file was broken"),
+        ([{"name": "a.csv", "content": "a\n=1+1\n"}], "spreadsheet program could run"),
         ([{"name": "a.md", "content": "x" * 20_001}], "too long"),
         ([{"name": "a.md", "content": "x"}, {"name": "A.md", "content": "y"}], "same name"),
         ([], "no changes"),
@@ -333,3 +334,14 @@ def test_milo_does_not_propose_removing_other_files(net, cast):
     office = Office(net, cast, **creating(), **change(remove=["other.md"]))
     office.give("Make a file", files={}).run()
     assert "not part of this job" in office.reasons("job.declined")[0]
+
+
+@pytest.mark.parametrize(
+    "cell, allowed",
+    [("=1+1", 0), ("@SUM(1)", 0), ("+A1|x", 0), ("-2+f(1)", 0), ("-5", 1), ("+91 98765", 1), ("@asha", 1)],
+)
+def test_formulas_in_tables_that_agents_make(net, cast, cell, allowed):
+    office, job_id = file_job(net, cast)
+    new = {"name": "a.csv", "content": f"name\n{cell}\n"}
+    assert submit(net, office.milo, job_id, new_files=[new]).status_code == (200 if allowed else 422)
+    assert net.add_file(new["content"], "mine.csv").status_code == 201  # A person decides alone.

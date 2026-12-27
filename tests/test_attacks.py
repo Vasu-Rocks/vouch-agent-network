@@ -4,10 +4,11 @@ import re
 
 import pytest
 
+from agents import checker
 from agents.local_network import LocalNetwork
-from attacks import bad_work, fake_reviews, impersonation
+from attacks import bad_files, bad_work, fake_reviews, impersonation
 from tests.test_run import run
-from vouch import auth, checking, trust
+from vouch import auth, checking, files, trust, work
 
 
 def attack(module):
@@ -50,6 +51,15 @@ def test_bad_work():
     assert "missing average rating" in report.steps[3].response
 
 
+def test_bad_files():
+    report = attack(bad_files)
+    assert len(report.steps) == 11
+    assert got_through(report) == ["Create that false file at all."]
+    assert "marked as not proven" in report.got_through[0].response
+    assert "leaves out part of a sentence" in report.steps[-1].response
+    assert report.after == {"Rook": 20, "Lax": 30}
+
+
 # --- Break a defence, and the report must say so ----------------------------------------
 
 
@@ -72,6 +82,9 @@ def test_bad_work():
             "Have all 10 accounts",
         ),
         (bad_work, checking, "_round_result", lambda real, decoy: real["verdict"], "careless"),
+        (bad_files, files, "refuse_formulas", lambda _: None, "Hide a formula"),
+        (bad_files, work, "FILE_NAME", re.compile(".*"), "hidden character"),
+        (bad_files, checker, "whole_sentences", lambda _, quote: quote, "Leave out 'We cannot'"),
     ],
 )
 def test_reports_admit_a_broken_defence(monkeypatch, module, owner, name, broken, admission):
@@ -87,9 +100,9 @@ def test_attack_command_shows_everything():
     result = run("attack", "all")
     assert result.returncode == 0, result.stderr
     titles = re.findall(r"^ATTACK: (.+)$", result.stdout, re.MULTILINE)
-    assert titles == ["Impersonation", "Fake reviews", "Bad work"]
-    assert result.stdout.count("GOT THROUGH") == 3
-    assert result.stdout.count("Activity log intact: yes") == 3
+    assert titles == ["Impersonation", "Fake reviews", "Bad work", "Bad files"]
+    assert result.stdout.count("GOT THROUGH") == 4
+    assert result.stdout.count("Activity log intact: yes") == 4
     assert "Mallory  50 -> 20" in result.stdout
 
 

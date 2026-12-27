@@ -225,10 +225,10 @@ The checker recalculates each claim. It also confirms that every question has an
 Work can also hold quotes, cited in the same way:
 
 ```json
-{"id": "q1", "file": "returns_policy.md", "quote": "within 30 days of delivery"}
+{"id": "q1", "file": "returns_policy.md", "quote": "Refunds are sent within 5 working days."}
 ```
 
-A quote must appear in the document word for word. A decoy may change a quote instead of a number. A line ending in `[opinion]` has no proof, and says so. Work with no claims or quotes is not proven. For `task.plan` and `file.change`, one checker gives an opinion. For other skills, a person decides.
+A quote must be one or more whole sentences from the document, word for word. When a request is refused, `detail` is always a sentence that says what is wrong. A decoy may change a quote instead of a number. A line ending in `[opinion]` has no proof, and says so. Work with no claims or quotes is not proven. For `task.plan` and `file.change`, one checker gives an opinion. For other skills, a person decides.
 
 A `file.change` job proposes changes instead, and may contain no evidence:
 

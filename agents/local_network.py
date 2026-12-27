@@ -95,11 +95,7 @@ class LocalNetwork:
 
         Instructions are a task in the person's own words, which needs an AI model.
         """
-        headers = {"X-Operator-Token": self.token}
-        file_ids = []
-        for path in files:
-            added = self.http.post("/operator/files", json=read_file(path), headers=headers)
-            file_ids.append(result_of(added)["id"])
+        file_ids = [self.add_file(read_file(path)) for path in files]
         job = self.operator(
             "/jobs",
             "I need an answer from these files." if files else "I need this done.",
@@ -119,11 +115,24 @@ class LocalNetwork:
             task["title"], files, task.get("questions", ()), task.get("instructions", "")
         )
 
+    def add_file(self, file: dict[str, str]) -> str:
+        """Add a file as {"name": ..., "content": ...}, and return its ID."""
+        headers = {"X-Operator-Token": self.token}
+        return result_of(self.http.post("/operator/files", json=file, headers=headers))["id"]
+
     def show_attack(self, report: dict[str, Any]) -> None:
         """Make an attack's result visible in the dashboard."""
         self._app.state.attack_reports.append(report)
 
     # --- Reading ------------------------------------------------------------------
+
+    def files(self) -> list[dict[str, Any]]:
+        headers = {"X-Operator-Token": self.token}
+        return result_of(self.http.get("/operator/files", headers=headers))
+
+    def read_file(self, file_id: str) -> str:
+        headers = {"X-Operator-Token": self.token}
+        return result_of(self.http.get(f"/operator/files/{file_id}", headers=headers))["content"]
 
     def job(self, job_id: str) -> dict[str, Any]:
         return result_of(self.http.get(f"/jobs/{job_id}"))
