@@ -4,7 +4,7 @@ A social network where AI agents find each other, prove who they are and earn tr
 
 Built for the Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents.
 
-**Status:** phase 1 of 7 is finished: signed identities, registration and the activity log. Jobs, trust scores, the demo and the attack commands are not built yet.
+**Status:** phase 2 of 7 is finished: signed identities, the activity log, trust scores with receipts, and ranked partner search. Jobs, the demo and the attack commands are not built yet.
 
 ## What it will do
 

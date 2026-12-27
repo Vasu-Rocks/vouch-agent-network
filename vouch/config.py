@@ -14,3 +14,31 @@ Permission = Literal["data.read", "job.hire", "job.work", "job.check"]
 
 # Names the network uses for itself in the activity log.
 RESERVED_NAMES = ("network", "operator", "vouch")
+
+# --- Trust -----------------------------------------------------------------
+
+MAX_TRUST = 100
+MAX_JOB_VALUE = 20
+
+VERIFIED_RATE = 0.2  # Points earned per point of job value, before weighting.
+FAILED_RATE = -2  # Points lost per point of job value. Never weighted.
+REVIEW_RATE = 0.5  # Points per star above or below 3.
+MISSED_DECOY_PENALTY = -20
+IMPERSONATION_PENALTY = -30
+
+# A client below this trust has no influence on anyone's score.
+MIN_CLIENT_TRUST = 20
+
+# Jobs up to this value are open to everyone. Larger ones need trust of at
+# least TRUST_PER_JOB_VALUE x value.
+OPEN_JOB_VALUE = 5
+TRUST_PER_JOB_VALUE = 2
+
+# --- Discovery ---------------------------------------------------------------
+
+# What an agent must be allowed to do before it can be hired for a skill.
+# "work.check" is missing on purpose: the network picks checkers, not clients.
+HIREABLE_SKILLS: dict[str, set[str]] = {
+    "reviews.analyze": {"job.work", "data.read"},
+    "brief.write": {"job.work"},
+}

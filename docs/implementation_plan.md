@@ -14,9 +14,9 @@
 |---|---|
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
-| Done | Phases 0 and 1. All 44 tests pass |
-| Next | Phase 2, after approval |
-| Code written | Identity, registration, signed requests and activity log in `vouch/` |
+| Done | Phases 0 to 2. All 86 tests pass |
+| Next | Phase 3, after approval |
+| Code written | Identity, registration, signed requests, activity log, trust and discovery in `vouch/` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
 
 ## Phases
@@ -33,14 +33,16 @@
 **Done when:** tests show that valid requests pass, while forged, replayed, expired and look-alike ones are refused. A copied request with a changed ID must not penalise its original sender.
 
 ### Phase 2: Trust and discovery
-- [ ] Build `trust.py` and `discovery.py`
-- [ ] Add the trust penalty to `_report_bad_signature` in `auth.py` (phase 1 only pauses the impersonator)
-- [ ] Show receipts and ranking reasons
+- [x] Build `trust.py` and `discovery.py`
+- [x] Add the trust penalty to `_report_bad_signature` in `auth.py`
+- [x] Show receipts and ranking reasons
 
 **Done when:** tests cover every trust rule in `trd.md`, including the limit on repeated jobs.
 
 ### Phase 3: Jobs, checks and human control
 - [ ] Build `jobs.py`, `decoys.py` and the remaining routes
+- [ ] Call `trust.work_verified`, `work_failed`, `reviewed` and `missed_decoy` when jobs settle
+- [ ] Add the operator route for `trust.vouched`
 - [ ] Add pause, cancel, stop and human decisions
 
 **Done when:** tests cover each job state, each checking outcome and stopping in the middle of a job.
@@ -129,3 +131,4 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 27 Dec | Comparing the problems and drafting these files | It recommended Problem 3 | The user chose Problem 2 for its portfolio value |
 | 27 Dec | Designing the signing rules | The first draft did not sign the claimed agent ID, so an innocent agent could be blamed for impersonation | Added the ID to the signed content. Phase 1 needs a test for it |
 | 27 Dec | Writing phase 1 code and tests | The simultaneous-requests test still passed when the database write lock was removed, so it proved nothing about the lock | Added a test that fails without the lock. Then removed ten defences one at a time and confirmed a test caught each |
+| 27 Dec | Reviewing the trust rules | The plan did not mention that small jobs use up the repeat allowance, or that new agents depend on a person to vouch for them | Kept the rules simple and listed both as known limits in `trd.md` |

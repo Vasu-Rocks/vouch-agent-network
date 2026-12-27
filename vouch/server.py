@@ -7,9 +7,10 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 
-from vouch import auth, db, events, registry
+from vouch import auth, db, discovery, events, registry, trust
+from vouch.config import MAX_JOB_VALUE, Permission, Skill
 
 
 def get_conn(request: Request) -> Iterator[sqlite3.Connection]:
@@ -40,6 +41,11 @@ def get_current_agent(
 CurrentAgent = Annotated[dict[str, Any], Depends(get_current_agent)]
 
 
+def require(agent: dict[str, Any], permission: Permission) -> None:
+    if permission not in agent["permissions"]:
+        raise HTTPException(403, f"{agent['name']} does not have the '{permission}' permission")
+
+
 def create_app(db_path: str | Path, clock: Callable[[], float] = time.time) -> FastAPI:
     db.create_tables(db_path)
     app = FastAPI(title="Vouch")
@@ -61,6 +67,21 @@ def create_app(db_path: str | Path, clock: Callable[[], float] = time.time) -> F
     @app.get("/agents/{agent_id}")
     def read_agent(agent_id: str, conn: Conn) -> dict[str, Any]:
         return registry.get_agent(conn, agent_id)
+
+    @app.get("/agents/{agent_id}/trust")
+    def read_trust(agent_id: str, conn: Conn) -> dict[str, Any]:
+        agent = registry.get_agent(conn, agent_id)
+        return {"trust": agent["trust"], "receipts": trust.receipts(conn, agent_id)}
+
+    @app.get("/discover")
+    def discover(
+        skill: Skill,
+        value: Annotated[int, Query(ge=1, le=MAX_JOB_VALUE)],
+        agent: CurrentAgent,
+        conn: Conn,
+    ) -> dict[str, Any]:
+        require(agent, "job.hire")
+        return discovery.search(conn, agent, skill, value)
 
     @app.get("/me")
     def read_own_profile(agent: CurrentAgent) -> dict[str, Any]:

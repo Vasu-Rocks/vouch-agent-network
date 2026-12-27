@@ -133,7 +133,8 @@ def add_agent(conn: sqlite3.Connection, new: NewAgent) -> dict[str, Any]:
 
 
 PROFILE_QUERY = """
-    SELECT agents.*, owners.name AS owner_name
+    SELECT agents.*, owners.name AS owner_name,
+           (SELECT TOTAL(applied) FROM trust_changes WHERE agent_id = agents.id) AS trust
     FROM agents JOIN owners ON owners.id = agents.owner_id
 """
 
@@ -147,6 +148,7 @@ def _profile(row: sqlite3.Row) -> dict[str, Any]:
         "skills": json.loads(row["skills"]),
         "permissions": json.loads(row["permissions"]),
         "public_key": row["public_key"],
+        "trust": round(row["trust"], 2),
         "status": row["status"],
         "created_at": row["created_at"],
     }

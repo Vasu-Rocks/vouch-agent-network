@@ -35,6 +35,23 @@ CREATE TABLE IF NOT EXISTS nonces (
     PRIMARY KEY (agent_id, nonce)
 );
 
+CREATE TABLE IF NOT EXISTS trust_changes (
+    id               INTEGER PRIMARY KEY,
+    agent_id         TEXT NOT NULL REFERENCES agents(id),
+    kind             TEXT NOT NULL CHECK (kind IN ('vouched', 'verified', 'review', 'failed',
+                                                   'missed_decoy', 'impersonation')),
+    requested        REAL NOT NULL,
+    applied          REAL NOT NULL,
+    job_id           TEXT,
+    client_owner_id  TEXT,
+    reason           TEXT NOT NULL,
+    created_at       TEXT NOT NULL
+);
+
+-- One job can change one agent's trust only once for each kind of result.
+CREATE UNIQUE INDEX IF NOT EXISTS one_result_per_job
+    ON trust_changes (agent_id, job_id, kind) WHERE job_id IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS events (
     id             INTEGER PRIMARY KEY,
     actor          TEXT NOT NULL,

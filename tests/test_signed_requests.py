@@ -18,6 +18,8 @@ def test_unsigned_request_is_refused(net, ada):
 
 
 def test_impersonator_is_refused_identified_and_paused(net, ada, mallory):
+    net.vouch(ada, 50)
+    net.vouch(mallory, 50)
     response = net.get("/me", net.headers(mallory, claim=ada))
     assert response.status_code == 401
 
@@ -26,9 +28,11 @@ def test_impersonator_is_refused_identified_and_paused(net, ada, mallory):
     assert event["subject"] == mallory.id
     assert event["details"]["claimed_id"] == ada.id
     assert net.status(mallory) == "paused"
+    assert net.trust(mallory) == 20
     assert net.get("/me", net.headers(mallory)).status_code == 423
 
     assert net.status(ada) == "active"
+    assert net.trust(ada) == 50
     assert net.get("/me", net.headers(ada)).status_code == 200
 
 
@@ -56,10 +60,12 @@ def test_replayed_request_is_refused(net, ada):
 
 
 def test_resending_one_forged_request_counts_once(net, ada, mallory):
+    net.vouch(mallory, 100)
     headers = net.headers(mallory, claim=ada)
     for _ in range(3):
         assert net.get("/me", headers).status_code == 401
     assert net.actions().count("impersonation.detected") == 1
+    assert net.trust(mallory) == 70
 
 
 @pytest.mark.parametrize("age", [REQUEST_MAX_AGE_SECONDS + 1, -REQUEST_MAX_AGE_SECONDS - 2])

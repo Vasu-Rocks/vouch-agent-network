@@ -95,7 +95,8 @@ Trust is **not** stored here. It is calculated from `trust_changes`.
 | kind | TEXT | `vouched`, `verified`, `review`, `failed`, `missed_decoy`, `impersonation` |
 | requested | REAL | Change the rule produced |
 | applied | REAL | Change after keeping the score within 0 to 100 |
-| job_id | TEXT FK, nullable | |
+| job_id | TEXT, nullable | One change per agent, job and kind |
+| client_owner_id | TEXT, nullable | Used to count repeat work. `operator` for the human operator |
 | reason | TEXT | Plain sentence |
 | created_at | TEXT | |
 

@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from vouch import events, identity
+from vouch import events, identity, trust
 from vouch.config import NONCE_KEEP_SECONDS, REQUEST_MAX_AGE_SECONDS
 from vouch.db import transaction
 from vouch.registry import get_agent
@@ -30,7 +30,7 @@ def _report_bad_signature(
     nonce: str,
     now: float,
 ) -> None:
-    """Log a bad signature and pause the agent that made it, if we can tell who.
+    """Log a bad signature. If we can tell who made it, pause and penalise that agent.
 
     The claimed agent is the victim here, so its record is never changed.
     """
@@ -53,6 +53,7 @@ def _report_bad_signature(
         # The nonce makes one forged request count once, however often it is resent.
         elif _remember_nonce(conn, culprit["id"], nonce, now):
             conn.execute("UPDATE agents SET status = 'paused' WHERE id = ?", (culprit["id"],))
+            trust.impersonated(conn, culprit["id"], claimed["name"])
             events.record(
                 conn,
                 actor="network",

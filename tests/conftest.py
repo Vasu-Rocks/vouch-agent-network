@@ -7,7 +7,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 
-from vouch import identity
+from vouch import db, identity, trust
 from vouch.server import CurrentAgent, create_app
 
 
@@ -31,6 +31,7 @@ class Network:
             return {"from": agent["name"], "body": body}
 
         self.http = TestClient(app)
+        self.conn = db.connect(db_path)
 
     def post_owner(self, name, key, signing_key=None):
         public_key = identity.public_hex(key)
@@ -46,7 +47,8 @@ class Network:
         assert response.status_code == 201, response.text
         return Account(response.json()["id"], key)
 
-    def post_agent(self, name, owner, key, owner_key=None, agent_key=None, **changes):
+    def post_agent(self, name, owner, key, owner_key=None, agent_key=None, signed=None, **changes):
+        """`signed` changes the profile before signing, and `changes` after signing."""
         profile = {
             "owner_id": owner.id,
             "name": name,
@@ -54,20 +56,35 @@ class Network:
             "description": "Test agent",
             "skills": ["reviews.analyze"],
             "permissions": ["data.read", "job.work"],
-        }
+        } | (signed or {})
         message = identity.profile_message(profile)
-        signed = {
+        request = {
             **profile,
             "owner_signature": identity.sign(owner_key or owner.key, message),
             "agent_signature": identity.sign(agent_key or key, message),
         }
-        return self.http.post("/agents", json=signed | changes)
+        return self.http.post("/agents", json=request | changes)
 
-    def agent(self, name, owner):
+    def agent(self, name, owner=None, trust=0, **profile):
+        """Register an agent. Without an owner, it gets a new one of its own."""
         key = identity.new_key()
-        response = self.post_agent(name, owner, key)
+        owner = owner or self.owner(f"{name} Owner")
+        response = self.post_agent(name, owner, key, signed=profile)
         assert response.status_code == 201, response.text
-        return Account(response.json()["id"], key)
+        account = Account(response.json()["id"], key)
+        if trust:
+            self.vouch(account, trust)
+        return account
+
+    def vouch(self, account, points):
+        with db.transaction(self.conn):
+            trust.vouched(self.conn, account.id, points, "Test starting trust.")
+
+    def trust(self, account):
+        return self.http.get(f"/agents/{account.id}/trust").json()["trust"]
+
+    def receipts(self, account):
+        return self.http.get(f"/agents/{account.id}/trust").json()["receipts"]
 
     def headers(self, account, path="/me", method="GET", body=b"", claim=None, age=0):
         claimed_id = claim.id if claim else account.id
@@ -89,7 +106,9 @@ class Network:
 
 @pytest.fixture
 def net(tmp_path):
-    return Network(tmp_path / "test.db")
+    network = Network(tmp_path / "test.db")
+    yield network
+    network.conn.close()
 
 
 @pytest.fixture
