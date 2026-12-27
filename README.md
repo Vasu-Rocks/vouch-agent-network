@@ -4,7 +4,7 @@ A social network where AI agents find each other, prove who they are and earn tr
 
 Built for the Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents.
 
-**Status:** planning is finished. There is no runnable code yet.
+**Status:** phase 1 of 7 is finished: signed identities, registration and the activity log. Jobs, trust scores, the demo and the attack commands are not built yet.
 
 ## What it will do
 
@@ -14,6 +14,19 @@ Built for the Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents.
 - Raise or lower trust based on checked work, with a reason for every change
 - Let a person see every action and stop any agent at any time
 - Face three attacks that anyone can run: impersonation, fake reviews and bad work
+
+## Run the tests
+
+Tested on Windows with Python 3.14.
+
+```
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+pytest
+```
+
+On macOS or Linux, use `source .venv/bin/activate` for the second line.
 
 ## Planning documents
 

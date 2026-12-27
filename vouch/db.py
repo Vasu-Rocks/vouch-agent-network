@@ -1,0 +1,83 @@
+"""SQLite storage: tables, connections and transactions."""
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS owners (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    name_key    TEXT NOT NULL UNIQUE,
+    public_key  TEXT NOT NULL UNIQUE,
+    created_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS agents (
+    id               TEXT PRIMARY KEY,
+    owner_id         TEXT NOT NULL REFERENCES owners(id),
+    name             TEXT NOT NULL,
+    name_key         TEXT NOT NULL UNIQUE,
+    public_key       TEXT NOT NULL UNIQUE,
+    description      TEXT NOT NULL,
+    skills           TEXT NOT NULL,
+    permissions      TEXT NOT NULL,
+    owner_signature  TEXT NOT NULL,
+    status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused')),
+    created_at       TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS nonces (
+    agent_id  TEXT NOT NULL REFERENCES agents(id),
+    nonce     TEXT NOT NULL,
+    seen_at   REAL NOT NULL,
+    PRIMARY KEY (agent_id, nonce)
+);
+
+CREATE TABLE IF NOT EXISTS events (
+    id             INTEGER PRIMARY KEY,
+    actor          TEXT NOT NULL,
+    action         TEXT NOT NULL,
+    subject        TEXT,
+    reason         TEXT NOT NULL,
+    details        TEXT NOT NULL,
+    created_at     TEXT NOT NULL,
+    previous_hash  TEXT NOT NULL,
+    hash           TEXT NOT NULL
+);
+"""
+
+
+def connect(path: str | Path) -> sqlite3.Connection:
+    # The web server may open and use a connection on different threads, but
+    # each request has its own connection and uses it one step at a time.
+    conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def create_tables(path: str | Path) -> None:
+    conn = connect(path)
+    try:
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.executescript(SCHEMA)
+    finally:
+        conn.close()
+
+
+@contextmanager
+def transaction(conn: sqlite3.Connection) -> Iterator[None]:
+    """Save every change inside the block, or none of them.
+
+    IMMEDIATE takes the write lock first, so two requests cannot both read the
+    same "last event" and break the log's chain.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")

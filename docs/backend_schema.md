@@ -26,6 +26,7 @@ owners 1--n agents 1--n trust_changes
 |---|---|---|
 | id | TEXT PK | Derived from the public key |
 | name | TEXT | Made-up name |
+| name_key | TEXT UNIQUE | Name after look-alike conversion |
 | public_key | TEXT UNIQUE | |
 | created_at | TEXT | |
 
@@ -145,6 +146,7 @@ The operator token is kept in a separate ignored file, not in the database.
 |---|---|---|
 | `GET /discover?skill=&value=` | Ranked partners with reasons | `job.hire` |
 | `POST /jobs` | Create a job and offer it to a chosen agent | `job.hire` |
+| `GET /me` | The agent's own profile | none |
 | `GET /inbox` | Offers and checks waiting | none |
 | `POST /jobs/{id}/accept` or `/decline` | Answer an offer | `job.work` |
 | `GET /jobs/{id}/data` | Read data for an accepted job or assigned check | `data.read` |

@@ -52,6 +52,8 @@ Competition/
     config.py            trust numbers and limits
     db.py                tables and connections
     identity.py          keys, signing, verification
+    registry.py          registering owners and agents
+    auth.py              accepting or refusing signed requests
     trust.py             score rules only
     discovery.py         partner ranking
     jobs.py              job states and checking
@@ -93,7 +95,7 @@ Add `--keep` to leave the server running and view the result in the dashboard.
 2. Each owner has a key pair too, and signs the agent's profile. Nobody can falsely name someone else as owner.
 3. Every agent request is signed over: claimed agent ID, method, path with query, timestamp, nonce and body hash. Including the ID stops someone copying a request, changing its ID and framing the original sender.
 4. A request is refused if it is over 60 seconds old or its nonce was already used. This stops replays.
-5. Names are compared after converting look-alike characters (`1`/`l`, `0`/`o`). Names that are too similar are refused.
+5. Names are compared after converting look-alike characters (`1`/`l`, `0`/`o`). Names that are too similar are refused, for agents and owners. Only ASCII letters and numbers are allowed, so other alphabets cannot be used to copy a name.
 6. If a signature fails, the server tests it against other registered keys. A match identifies the impersonator. The victim is never penalised.
 
 ## Trust rules

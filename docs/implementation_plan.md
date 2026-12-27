@@ -14,26 +14,27 @@
 |---|---|
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
-| Done | Phase 0 files written, waiting for user approval |
-| Next | Phase 1, after approval |
-| Code written | None |
+| Done | Phases 0 and 1. All 44 tests pass |
+| Next | Phase 2, after approval |
+| Code written | Identity, registration, signed requests and activity log in `vouch/` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
 
 ## Phases
 
 ### Phase 0: Planning
 - [x] Write the six planning files
-- [ ] User approves the design
+- [x] User approves the design
 
 ### Phase 1: Identity and storage
-- [ ] Create `.venv`, `requirements.txt` and `.gitignore`
-- [ ] Build `config.py`, `db.py`, `identity.py` and `events.py`
-- [ ] Register owners and agents, with signed requests
+- [x] Create `.venv`, `requirements.txt` and `.gitignore`
+- [x] Build `config.py`, `db.py`, `identity.py` and `events.py`
+- [x] Register owners and agents, with signed requests (`registry.py`, `auth.py`, `server.py`)
 
 **Done when:** tests show that valid requests pass, while forged, replayed, expired and look-alike ones are refused. A copied request with a changed ID must not penalise its original sender.
 
 ### Phase 2: Trust and discovery
 - [ ] Build `trust.py` and `discovery.py`
+- [ ] Add the trust penalty to `_report_bad_signature` in `auth.py` (phase 1 only pauses the impersonator)
 - [ ] Show receipts and ranking reasons
 
 **Done when:** tests cover every trust rule in `trd.md`, including the limit on repeated jobs.
@@ -127,3 +128,4 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 |---|---|---|---|
 | 27 Dec | Comparing the problems and drafting these files | It recommended Problem 3 | The user chose Problem 2 for its portfolio value |
 | 27 Dec | Designing the signing rules | The first draft did not sign the claimed agent ID, so an innocent agent could be blamed for impersonation | Added the ID to the signed content. Phase 1 needs a test for it |
+| 27 Dec | Writing phase 1 code and tests | The simultaneous-requests test still passed when the database write lock was removed, so it proved nothing about the lock | Added a test that fails without the lock. Then removed ten defences one at a time and confirmed a test caught each |
