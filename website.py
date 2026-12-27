@@ -132,21 +132,31 @@ class Copy:
 class Website:
     """Sends each request to the visitor's own copy, or to the public pages."""
 
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self, clock: Callable[[], float] = time.monotonic, with_dashboard: bool = True
+    ) -> None:
+        """Turn `with_dashboard` off when another service, such as Vercel, shows the pages."""
         self.copies: dict[str, Copy] = {}
         self._clock = clock
         self._lock = threading.Lock()
         self._one_test = threading.Lock()
         self._recent: list[float] = []
-        self._pages = self._make_pages()
+        self._pages = self._make_pages(with_dashboard)
 
-    def _make_pages(self) -> FastAPI:
+    def _make_pages(self, with_dashboard: bool) -> FastAPI:
         pages = FastAPI(title="Vouch website", docs_url=None, redoc_url=None, openapi_url=None)
-        pages.mount("/static", FreshFiles(directory=STATIC_DIR), name="static")
+        if with_dashboard:
+            pages.mount("/static", FreshFiles(directory=STATIC_DIR), name="static")
 
-        @pages.get("/")
-        def dashboard() -> FileResponse:
-            return FileResponse(STATIC_DIR / "index.html", headers=DASHBOARD_HEADERS)
+            @pages.get("/")
+            def dashboard() -> FileResponse:
+                return FileResponse(STATIC_DIR / "index.html", headers=DASHBOARD_HEADERS)
+
+        else:
+
+            @pages.get("/")
+            def backend_only() -> dict[str, str]:
+                return {"service": "Vouch backend. The dashboard has its own address."}
 
         @pages.get("/site")
         def about_this_site() -> dict[str, bool]:
@@ -253,8 +263,9 @@ async def _reply(send: Send, status: int, detail: str) -> None:
 
 
 def start() -> None:
-    """Hosting services say which port to use in the PORT setting."""
+    """Hosting services say which port to use in the PORT setting. They run only the backend."""
+    hosted = "PORT" in os.environ
     port = int(os.environ.get("PORT", "8000"))
-    host = "0.0.0.0" if "PORT" in os.environ else "127.0.0.1"
+    host = "0.0.0.0" if hosted else "127.0.0.1"
     print(f"Public website on port {port}. Each visitor gets a private copy.", flush=True)
-    uvicorn.run(Website(), host=host, port=port, log_level="warning", server_header=False)
+    uvicorn.run(Website(with_dashboard=not hosted), host=host, port=port, log_level="warning", server_header=False)

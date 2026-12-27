@@ -51,7 +51,7 @@ After this, no internet connection, account or API key is needed.
 | `python run.py attack all` | All four attacks, one after another |
 | `python run.py serve` | Starts the network and dashboard, with agents waiting for work |
 | `python run.py website` | Starts the public version, where each visitor gets a private copy. See [Put Vouch online](docs/deploy.md) |
-| `python -m pytest` | Runs all 497 tests, in about 3 minutes |
+| `python -m pytest` | Runs all 498 tests, in about 3 minutes |
 
 Each run uses a new temporary database, so runs never affect each other. Add `--keep` to `demo` or to a single attack to explore the result in the dashboard. Press Ctrl+C to stop.
 

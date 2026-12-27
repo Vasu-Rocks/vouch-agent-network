@@ -70,6 +70,16 @@ def test_a_visitor_without_a_copy_sees_only_the_page(http):
         assert http.get(path).status_code == 404, path
 
 
+def test_the_hosted_backend_does_not_serve_the_dashboard(clock):
+    site = Website(clock, with_dashboard=False)
+    with TestClient(site) as http:
+        assert "backend" in http.get("/").json()["service"]
+        assert http.get("/static/app.js").status_code == 404
+        assert http.get("/site").json() == {"public": True}
+        assert Visitor(http).get("/agents").status_code == 200
+    site.close()
+
+
 def test_the_team_does_a_task_without_an_ai_model(http):
     visitor = Visitor(http)
     file = visitor.add_example().json()

@@ -1,12 +1,12 @@
 # Put Vouch online
 
-The dashboard goes on **Vercel** and the Python server goes on **Render**. Both have a free plan. Do Render first, because Vercel passes requests on to it.
+The dashboard goes on **Vercel** and the Python server goes on **Render**. Render runs only the backend: its own address shows a short message, not the dashboard. Both have a free plan, but Render may ask for a card to check who you are. Do Render first, because Vercel passes requests on to it.
 
 ## 1. Render (backend)
 
 1. Sign in at https://render.com with GitHub.
-2. Select **New**, then **Blueprint**, and choose the `vouch-agent-network` repository. Render reads [render.yaml](../render.yaml).
-3. Select the button that creates the service, and wait until it is live.
+2. Select **New**, then **Web Service**, and enter the repository's address under **Public Git Repository**.
+3. Copy the settings from [render.yaml](../render.yaml): the name, both commands, `PYTHON_VERSION`, and the health check under **Advanced**. Choose the **Free** plan, because Render may preselect a paid one. Then deploy, and wait until it is live.
 4. Open the service's address and add `/site`. It should show `{"public":true}`.
 
 The address should be `https://vouch-agent-network.onrender.com`. If Render gave you a different one, put it in both places in [vercel.json](../vercel.json), then commit and push.
