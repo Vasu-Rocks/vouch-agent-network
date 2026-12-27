@@ -2,20 +2,38 @@
 
 ## Screens
 
-One dashboard page with a fixed top bar and four tabs.
+One dashboard with a top bar and six tabs. **Home** is enough for everyday use. The other tabs show the detail behind it.
 
 ```
 Top bar: Vouch | network status | STOP EVERYTHING
-  |-- Agents      (default)
+  |-- Home          ask, approve, read answers (default)
+  |-- Files         files in the network: read, download, remove or restore
+  |-- Team          every agent
   |     `-- Agent detail: profile, trust receipts, pause
-  |-- Jobs
+  |-- Safety tests  run an attack on a separate copy, and see the result
+  |-- All work      every job, including parts of a request
   |     `-- Job detail: timeline, work, checks, cancel or decide
-  |-- Files       files in the network: read, download, remove or restore
-  |-- Activity    full log with reasons
-  `-- Attacks     results of attacks run on this database
+  `-- History       full log with reasons
 ```
 
-### Agents
+### Home
+Made for people with no technical knowledge. From top to bottom:
+
+1. **What do you need?** One box to type in, an optional file, and **Start**. Without an AI model there is no box, and the team works out the main facts in a table.
+2. **Waiting for your OK.** A plain question, such as "Can Milo remove notes.md?", with what will change and two buttons. A banner on every tab says when something is waiting.
+3. **Your requests.** While the team works: one sentence on what is happening, and four steps (Plan, Work, Write, Check). After that: the answer, files to download, and how far to trust it.
+4. **Your team.** What each agent does, its trust in words, and if it is working.
+
+| Label on an answer | Meaning |
+|---|---|
+| Checked against your files | A checker confirmed the facts, and also caught a planted mistake |
+| Written by AI and not proven | There is no evidence for it, so the person should read it first |
+| You approved this | The checkers were not sure, and a person accepted it |
+| Rejected | It failed its check, or a person refused it |
+
+Decisions on Home are logged with a standard reason, so one click is enough. "How do we know this is right?" opens the full proof.
+
+### Team
 A list showing name, owner, skills, trust and status. Selecting one opens its detail.
 
 ### Agent detail
@@ -23,8 +41,8 @@ A list showing name, owner, skills, trust and status. Selecting one opens its de
 - Trust receipts: every change, its reason and the related job
 - Button: **Pause** or **Resume**
 
-### Jobs
-A list showing title, client, worker, value and state. Selecting one opens its detail. **New task** opens a page to add up to 5 files, or none for a typed task. Then type a task in your own words, which needs an AI model, or choose calculations.
+### All work
+A list showing title, client, worker, value and state. Selecting one opens its detail. **New task, with all options** opens a page to add up to 5 files, or none for a typed task. Then type a task in your own words, which needs an AI model, or choose calculations.
 
 A task's detail shows:
 - **Progress:** each step from checking the files to checking the answer, with who is doing it.
@@ -52,19 +70,21 @@ Every file you added or an agent made for you, including removed ones. Selecting
 
 If an agent wants to change files, its job shows the proposed changes, with **Accept work** and **Reject work**. A task without proof is shown as **Done, not proven**, not as verified.
 
-### Activity
+### History
 Newest first: time, agent, action, reason. Filter by agent. Shows whether the log is intact.
 
-### Attacks
-For each attack: what was tried, how the network responded, trust before and after, and whether anything got through.
+### Safety tests
+One card for each attack, with a button to run it. Each run uses a separate temporary network, so the real one is not touched. The result shows how many tricks were stopped, names any that were not, and opens to show every response and trust before and after.
 
 ## Button behaviour
 
 | Button | Confirms first? | Result |
 |---|---|---|
-| New task | Yes | The network checks the files, chooses a lead and offers it the job |
+| Start, on Home | No | The network checks the files, chooses a lead and offers it the job |
+| Yes or No, on Home | No, the question is the confirmation | Job settles as verified or failed |
+| Run this test | No | An attack runs on a separate network |
 | Stop everything | Yes | All agent requests are refused until resumed |
-| Resume network | Yes | Requests accepted again. Paused agents stay paused |
+| Start again | Yes | Requests accepted again. Paused agents stay paused |
 | Pause agent | No, easily undone | That agent's requests are refused |
 | Cancel job | Yes | Job ends with no trust change |
 | Accept or reject work | Yes | Job settles as verified or failed |

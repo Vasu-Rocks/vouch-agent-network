@@ -6,7 +6,7 @@ import socket
 import tempfile
 import threading
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
@@ -123,6 +123,10 @@ class LocalNetwork:
     def show_attack(self, report: dict[str, Any]) -> None:
         """Make an attack's result visible in the dashboard."""
         self._app.state.attack_reports.append(report)
+
+    def offer_safety_tests(self, tests: dict[str, Callable[[], dict[str, Any]]]) -> None:
+        """Let the dashboard run these attacks. Each one must use a network of its own."""
+        self._app.state.safety_tests = tests
 
     # --- Reading ------------------------------------------------------------------
 

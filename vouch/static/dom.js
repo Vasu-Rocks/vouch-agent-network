@@ -9,29 +9,46 @@ export function el(tag, props = {}, ...children) {
     if (name in node) node[name] = value;
     else node.setAttribute(name, value);
   }
-  node.append(...children.flat().filter((child) => child !== null && child !== undefined));
+  node.append(...children.flat(Infinity).filter((child) => child !== null && child !== undefined));
   return node;
 }
 
 const STATUS = {
   active: ["Active", "good"],
-  stored: ["Stored", "good"],
+  stored: ["Ready to use", "good"],
   removed: ["Removed", ""],
   paused: ["Paused", "wait"],
-  offered: ["Offered", ""],
+  offered: ["Waiting to start", ""],
   accepted: ["In progress", ""],
   checking: ["Being checked", ""],
-  needs_human: ["Needs a person", "wait"],
-  verified: ["Verified", "good"],
+  needs_human: ["Needs your OK", "wait"],
+  verified: ["Done and checked", "good"],
   unproven: ["Done, not proven", ""],
-  failed: ["Failed", "bad"],
-  cancelled: ["Cancelled", ""],
+  failed: ["Rejected", "bad"],
+  cancelled: ["Stopped", ""],
 };
 
 export function status(key) {
   const [text, tone] = STATUS[key] ?? [key, ""];
   return el("span", { className: `status ${tone}` }, text);
 }
+
+// What each skill means in everyday words.
+export const ROLES = {
+  "table.analyze": "Works out numbers from tables",
+  "document.read": "Finds answers in documents",
+  "file.change": "Creates files, and removes them if you agree",
+  "task.lead": "Plans the work and writes the answer",
+  "task.plan": "Plans the work and writes the answer",
+  "work.check": "Checks everyone's work",
+};
+
+export const rolesOf = (agent) => [...new Set(agent.skills.map((skill) => ROLES[skill] ?? skill))].join(". ");
+
+// 40 is the trust an agent needs to check others, MIN_CHECKER_TRUST in vouch/config.py.
+export const trustWords = (score) => (score >= 40 ? "Trusted" : score > 0 ? "Building trust" : "New, no trust yet");
+
+export const active = (job) => ["offered", "accepted", "checking", "needs_human"].includes(job.state);
 
 // Finished work without any evidence must not look the same as proven work.
 export const stateOf = (job) => (job.state === "verified" && job.proven === false ? "unproven" : job.state);

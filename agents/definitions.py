@@ -98,6 +98,13 @@ def one_line(name: str) -> str:
     return " ".join(name.split())
 
 
+def report_changes(changes: dict[str, list[dict[str, Any]]]) -> str:
+    """What the network did to files, in words. Empty if it did nothing."""
+    lines = [f"Created {file['name']}." for file in changes["created"]]
+    lines += [f"Removed {file['name']}. You can restore it." for file in changes["removed"]]
+    return "\n".join(lines)
+
+
 def listing(words: Sequence[str], joiner: str = "and") -> str:
     if len(words) < 2:
         return "".join(words)

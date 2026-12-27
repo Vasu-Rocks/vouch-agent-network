@@ -8,7 +8,15 @@ from pydantic import BaseModel
 from agents import small_model
 from agents.ai import AI, AIUnavailable
 from agents.checker import Checker
-from agents.definitions import CITATION, OPINION, cite, describe, in_words, one_line
+from agents.definitions import (
+    CITATION,
+    OPINION,
+    cite,
+    describe,
+    in_words,
+    one_line,
+    report_changes,
+)
 from agents.writer import write_answer
 
 JUDGE = f"""\
@@ -118,6 +126,10 @@ class AIChecker(Checker):
 
     def judge_without_proof(self, check: dict[str, Any]) -> tuple[bool | None, str]:
         work, changes = check["content"], check["changes"]
+        report = report_changes(changes)
+        only_reports = bool(report) and work["text"] == report  # The network's own record.
+        if only_reports and not changes["created"]:
+            return False, "The network confirms it, and a person approved each removal."
         message = work["text"]
         for new in work["new_files"]:
             message += f"\n\nNew file, {new['name']}:\n<file>\n{new['content']}\n</file>"
@@ -129,7 +141,7 @@ class AIChecker(Checker):
                 message += f"\n\nChanges that really happened: {word} {names}"
         try:
             if self.ai.small:
-                return small_model.judge(self.ai, check["instructions"], message)
+                return small_model.judge(self.ai, check["instructions"], message, only_reports)
             message = f"Task:\n{check['instructions']}\n\nWork:\n{message}"
             opinion = self.ai.ask(JUDGE_WITHOUT_PROOF, message, Opinion)
         except AIUnavailable as problem:

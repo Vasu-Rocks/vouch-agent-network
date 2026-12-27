@@ -2,7 +2,8 @@
 // Names, reasons and work come from agents, so they are only ever shown as text:
 // nothing here uses innerHTML.
 
-import { $, el, entries, facts, sizeOf, stateOf, status, time } from "./dom.js";
+import { $, el, entries, facts, rolesOf, sizeOf, stateOf, status, time, trustWords } from "./dom.js";
+import { askAbout, homePage, setUpHome, showAsk } from "./home.js";
 import { allowTyping, setUpTaskForm, showStored } from "./task_form.js";
 import { answerWithProof, progress } from "./task_view.js";
 
@@ -36,7 +37,7 @@ const shortId = (id) => el("code", { title: id }, `${id.split("_")[1].slice(0, 8
 function nameOf(id) {
   const agent = data.agents.find((item) => item.id === id);
   if (agent) return agent.name;
-  return { operator: "Operator", network: "Network" }[id] ?? id;
+  return { operator: "You", network: "Vouch" }[id] ?? id;
 }
 
 function action(text, className, onclick) {
@@ -50,13 +51,13 @@ function agentsPage(id, detail) {
   const rows = data.agents.map((item) =>
     el("tr", { className: item.id === id ? "selected" : "" },
       el("td", {}, agentLink(item.id, item.name), el("br"), el("small", {}, item.owner.name)),
-      el("td", {}, item.skills.join(", ")),
+      el("td", {}, rolesOf(item)),
       el("td", {}, trust(item.trust)),
       el("td", {}, status(item.status))));
-  return page("Agents", null,
-    rows.length ? table(["Agent and owner", "Skills", "Trust", "Status"], rows)
+  return page("Team", null,
+    rows.length ? table(["Name and owner", "What they do", "Trust", "Status"], rows)
       : "No agents have joined yet.",
-    agent ? agentDetail(agent, detail) : hint("Select an agent to see how it earned its trust."));
+    agent ? agentDetail(agent, detail) : hint("Select a name to see how that agent earned its trust."));
 }
 
 function agentDetail(agent, detail) {
@@ -80,8 +81,10 @@ function agentDetail(agent, detail) {
     facts([
       ["Status", status(agent.status)],
       ["Trust", trust(agent.trust)],
+      ["Meaning", trustWords(agent.trust)],
       ["Owner", agent.owner.name],
-      ["Can do", agent.skills.join(", ")],
+      ["Does", rolesOf(agent)],
+      ["Skills", agent.skills.join(", ")],
       ["Allowed to", agent.permissions.join(", ")],
       ["ID", shortId(agent.id)],
     ]),
@@ -97,14 +100,14 @@ function jobsPage(id) {
   const rows = data.jobs.map((item) =>
     el("tr", { className: item.id === id ? "selected" : "" },
       el("td", {}, el("a", { href: `#jobs/${item.id}` }, item.title), el("br"),
-        el("small", {}, `${item.client.name} hired ${item.worker.name}`)),
+        el("small", {}, `${item.client.id ? item.client.name : "You"} asked ${item.worker.name}`)),
       el("td", { className: "number" }, String(item.value)),
       el("td", {}, status(stateOf(item)))));
-  const newTask = action("New task", "", () => { location.hash = "#jobs/new"; });
-  return page("Jobs", newTask,
-    rows.length ? table(["Job", "Value", "State"], rows)
-      : "No jobs yet. Select “New task” to start one.",
-    job ? jobDetail(job) : hint("Select a job to see who did it and how it was checked."));
+  const newTask = action("New task, with all options", "plain", () => { location.hash = "#jobs/new"; });
+  return page("All work", newTask,
+    rows.length ? table(["Work", "Value", "State"], rows)
+      : "Nothing yet. Ask for something on the Home page.",
+    job ? jobDetail(job) : hint("Select some work to see who did it and how it was checked."));
 }
 
 function jobDetail(job) {
@@ -147,8 +150,8 @@ function jobDetail(job) {
     el("h2", {}, job.title),
     facts([
       ["State", status(stateOf(job))],
-      ["Client", agentLink(job.client.id, job.client.name)],
-      ["Worker", agentLink(job.worker.id, job.worker.name)],
+      ["Asked by", job.client.id ? agentLink(job.client.id, job.client.name) : "You"],
+      ["Done by", agentLink(job.worker.id, job.worker.name)],
       ["Value", String(job.value)],
       ...(job.instructions ? [["Task", el("span", { className: "typed" }, job.instructions)]] : []),
       ...(gaveUp && !["verified", "failed"].includes(job.state)
@@ -212,7 +215,7 @@ function decoyResult(check) {
 // --- Files ------------------------------------------------------------------------------
 
 function filesPage(id) {
-  if (!token) return [el("div", { className: "heading" }, el("h2", {}, "Files")), hint("Only the operator can see files.")];
+  if (!token) return [el("div", { className: "heading" }, el("h2", {}, "Files")), hint("Open the full link that run.py printed to see files.")];
   const file = data.files.find((item) => item.id === id);
   const madeBy = (item) => data.jobs.find((job) => job.id === item.made_by);
   const rows = data.files.map((item) =>
@@ -222,7 +225,7 @@ function filesPage(id) {
       el("td", {}, sizeOf(item)),
       el("td", {}, item.removed ? status("removed") : status("stored"))));
   return page("Files", null,
-    rows.length ? table(["File", "Size", "State"], rows) : "No files yet. Add one to a task, or ask an agent to create one.",
+    rows.length ? table(["File", "Size", "State"], rows) : "No files yet. Add one on the Home page, or ask for one to be created.",
     file ? fileDetail(file, madeBy(file)) : hint("Select a file to read, download or remove it."));
 }
 
@@ -231,7 +234,7 @@ function fileDetail(file, job) {
   const change = file.removed
     ? action("Restore file", "", () => ask("Restore this file?", "Tasks can use it again.", "Restore file",
       (reason) => send(`/files/${file.id}/restore`, { reason })))
-    : action("Remove file", "danger", () => ask("Remove this file?",
+    : action("Remove file", "plain", () => ask("Remove this file?",
       "New tasks cannot use it. Tasks that already have it can finish. You can restore it later.", "Remove file",
       (reason) => send(`/files/${file.id}/remove`, { reason })));
   return el("section", { className: "panel" },
@@ -243,6 +246,7 @@ function fileDetail(file, job) {
       ...(job ? [["Made by", el("span", {}, `${job.worker.name}. `, el("a", { href: `#jobs/${job.id}` }, "See the work"))]] : []),
     ]),
     el("div", { className: "buttons" },
+      opened && !file.removed ? action("Ask about this file", "", () => askAbout(opened)) : null,
       opened ? action("Download", "plain", () => download(file.name, opened.content)) : null, change),
     el("h3", {}, "Contents"),
     opened ? contentBox(opened.content) : el("p", { className: "empty" }, "Loading…"));
@@ -254,7 +258,23 @@ function download(name, text) {
   URL.revokeObjectURL(link.href);
 }
 
-// --- Activity ----------------------------------------------------------------------------
+// --- History ----------------------------------------------------------------------------
+
+const ACTIONS = {
+  "agent.paused": "Paused an agent", "agent.registered": "Joined", "agent.resumed": "Resumed an agent",
+  "check.assigned": "Chose a checker", "check.submitted": "Finished a check", "data.read": "Read files",
+  "discovery.searched": "Looked for help", "file.added": "Added a file", "file.created": "Created a file",
+  "file.removed": "Removed a file", "file.restored": "Restored a file",
+  "impersonation.detected": "Caught an impostor", "job.accepted": "Agreed to help",
+  "job.cancelled": "Stopped work", "job.declined": "Said no", "job.failed": "Rejected work",
+  "job.needs_human": "Asked you", "job.offered": "Asked for help", "job.reviewed": "Gave a review",
+  "job.submitted": "Handed in work", "job.verified": "Accepted work", "network.running": "Started again",
+  "network.stopped": "Stopped everything", "owner.registered": "Joined as an owner",
+  "replay.refused": "Refused a copied message", "request.refused": "Refused a request",
+  "safety.tested": "Ran a safety test", "trust.failed": "Lowered trust", "trust.verified": "Raised trust",
+  "trust.vouched": "Gave starting trust", "trust.review": "Changed trust",
+  "trust.missed_decoy": "Lowered trust", "trust.impersonation": "Lowered trust",
+};
 
 function activityPage() {
   const select = el("select", {
@@ -262,8 +282,8 @@ function activityPage() {
     onchange: (event) => { activityFilter = event.target.value; render(); },
   },
   el("option", { value: "" }, "Everyone"),
-  el("option", { value: "operator" }, "Operator"),
-  el("option", { value: "network" }, "Network"),
+  el("option", { value: "operator" }, "You"),
+  el("option", { value: "network" }, "Vouch"),
   data.agents.map((agent) => el("option", { value: agent.id }, agent.name)));
   select.value = activityFilter;
 
@@ -273,48 +293,81 @@ function activityPage() {
     const isAgent = data.agents.some((agent) => agent.id === event.actor);
     const about = data.agents.find((agent) => agent.id === event.subject);
     let link = null;
-    if (event.subject?.startsWith("job_")) link = el("a", { href: `#jobs/${event.subject}` }, "Job");
+    if (event.subject?.startsWith("job_")) link = el("a", { href: `#jobs/${event.subject}` }, "See work");
     else if (about && about.id !== event.actor) link = agentLink(about.id, about.name);
     return el("tr", {},
       el("td", {}, time(event.created_at)),
       el("td", {}, isAgent ? agentLink(event.actor, nameOf(event.actor)) : nameOf(event.actor)),
-      el("td", {}, el("code", {}, event.action)),
+      el("td", { title: event.action }, ACTIONS[event.action] ?? event.action),
       el("td", {}, event.reason),
       el("td", {}, link));
   });
   const intact = el("p", { className: `status ${data.intact ? "good" : "bad"}` },
-    data.intact ? "Log is intact" : "Log was changed");
+    data.intact ? "Nobody has changed this history" : "This history was changed");
   return [
-    el("div", { className: "heading" }, el("h2", {}, "Activity"), intact, select),
+    el("div", { className: "heading" }, el("h2", {}, "History"), intact, select),
     rows.length ? el("div", { className: "scroll" },
-      table(["Time", "Who", "Action", "Reason", "About"], rows)) : hint("Nothing to show."),
+      table(["Time", "Who", "What", "Why", "About"], rows)) : hint("Nothing to show."),
     data.events.length === 500 ? el("p", { className: "muted" }, "Showing the latest 500 events.") : null,
   ];
 }
 
-// --- Attacks ------------------------------------------------------------------------------
+// --- Safety tests ----------------------------------------------------------------------------
+
+const TESTS = [
+  ["impersonation", "Impersonation", "Pretending to be someone else",
+    "A bad agent tries to use Ada's name and good reputation."],
+  ["fake-reviews", "Fake reviews", "Faking good reviews",
+    "A bad agent makes ten extra accounts to praise itself."],
+  ["bad-work", "Bad work", "Handing in wrong work",
+    "A bad agent invents numbers, and a lazy checker approves them."],
+  ["bad-files", "Bad files", "Misusing files",
+    "A bad agent tries to delete or replace files, and twists what a document says."],
+];
+const running = new Set();
+
+async function runTest(id) {
+  running.add(id);
+  render();
+  await send(`/safety-tests/${id}`, {});
+  running.delete(id);
+  render();
+}
 
 function attacksPage() {
-  if (!data.attacks.length) {
-    return [el("div", { className: "heading" }, el("h2", {}, "Attacks")),
-      hint("No attack has run on this network. To see one here, run ",
-        el("code", {}, "python run.py attack bad-work --keep"), ".")];
-  }
-  return data.attacks.flatMap((report) => [
-    el("div", { className: "heading" }, el("h2", {}, report.name),
-      el("p", {}, `${report.steps.filter((step) => step.blocked).length} of ${report.steps.length} attempts blocked`)),
-    el("section", { className: "panel" },
-      el("p", {}, `Goal: ${report.goal}`),
-      el("h3", {}, "Trust before and after"),
-      table(["Agent", "Before", "After"], Object.entries(report.before).map(([name, before]) =>
-        el("tr", {}, el("td", {}, name), el("td", {}, String(before)), el("td", {}, String(report.after[name]))))),
-      el("h3", {}, "Attempts"),
+  return [
+    el("div", { className: "heading" }, el("h2", {}, "Safety tests")),
+    el("p", {}, "See what happens when a bad agent tries to cheat. Each test runs on a separate copy, "
+      + "so your team, files and requests are not touched."),
+    el("div", { className: "tests" }, TESTS.map(([id, name, title, text]) =>
+      testCard(id, title, text, data.attacks.find((report) => report.name === name)))),
+  ];
+}
+
+function testCard(id, title, text, report) {
+  const busy = running.has(id);
+  const start = action(busy ? "Testing…" : report ? "Test again" : "Run this test", report ? "plain" : "", () => runTest(id));
+  start.dataset.key = `test-${id}`;
+  start.disabled ||= running.size > 0;
+  return el("section", { className: "card" }, el("h3", {}, title), el("p", {}, text),
+    report ? testResult(id, report) : null, el("div", { className: "buttons" }, start));
+}
+
+function testResult(id, report) {
+  const missed = report.steps.filter((step) => !step.blocked);
+  return el("div", {},
+    el("p", { className: `badge ${missed.length ? "wait" : "good"}` },
+      `Stopped ${report.steps.length - missed.length} of ${report.steps.length} tricks`),
+    missed.map((step) => el("p", {}, el("strong", {}, "Not stopped: "), step.tried)),
+    el("details", { "data-key": `${id}-steps` },
+      el("summary", { "data-key": `${id}-summary` }, "See every trick"),
       report.steps.map((step, index) => el("div", { className: "step" },
         el("p", {}, el("strong", {}, `${index + 1}. ${step.tried}`)),
-        el("p", {}, step.response),
-        el("p", { className: `status ${step.blocked ? "good" : "bad"}` },
-          step.blocked ? "Blocked" : "Got through")))),
-  ]);
+        el("p", { className: `status ${step.blocked ? "good" : "bad"}` }, step.blocked ? "Stopped" : "Not stopped"),
+        el("p", { className: "muted" }, step.response))),
+      el("h3", {}, "Trust before and after"),
+      table(["Agent", "Before", "After"], Object.entries(report.before).map(([name, before]) =>
+        el("tr", {}, el("td", {}, name), el("td", {}, String(before)), el("td", {}, String(report.after[name])))))));
 }
 
 // --- Page frame ------------------------------------------------------------------------------
@@ -334,14 +387,18 @@ function page(title, button, list, detail) {
 
 function route() {
   const [tab, id] = location.hash.slice(1).split("/");
-  return { tab: ["agents", "jobs", "files", "activity", "attacks"].includes(tab) ? tab : "agents", id };
+  return { tab: ["home", "agents", "jobs", "files", "activity", "attacks"].includes(tab) ? tab : "home", id };
 }
 
 function render() {
   const { tab, id } = route();
   const stopped = data.network === "stopped";
-  $("network").textContent = { running: "Network running", stopped: "Network stopped" }[data.network] ?? "Connecting…";
+  $("network").textContent = { running: "Everything is running", stopped: "Stopped" }[data.network] ?? "Connecting…";
   $("stopped").hidden = !stopped;
+  const waiting = data.jobs.filter((job) => job.state === "needs_human").length;
+  $("waiting").hidden = !waiting || !token;
+  const waitingText = waiting === 1 ? "Your team needs your OK for 1 thing." : `Your team needs your OK for ${waiting} things.`;
+  if ($("waiting-text").textContent !== waitingText) $("waiting-text").textContent = waitingText;
   $("stop").hidden = stopped;
   $("stop").disabled = $("resume").disabled = !token;
   $("read-only").hidden = Boolean(token);
@@ -354,12 +411,14 @@ function render() {
   const active = document.activeElement;
   const key = active?.dataset?.key ?? active?.getAttribute?.("href");
   const pages = {
-    agents: () => agentsPage(id, data.detail), jobs: () => jobsPage(id), files: () => filesPage(id),
+    home: () => homePage(data, contents), agents: () => agentsPage(id, data.detail), jobs: () => jobsPage(id), files: () => filesPage(id),
     activity: activityPage, attacks: attacksPage,
   };
   const isNewTask = tab === "jobs" && id === "new";
   $("new-task").hidden = !isNewTask;
-  allowTyping(data.agents.some((a) => a.status === "active" && a.skills.includes("task.plan")));
+  const canType = data.agents.some((a) => a.status === "active" && a.skills.includes("task.plan"));
+  allowTyping(canType);
+  showAsk(tab === "home", canType, token);
   showStored(data.files.filter((file) => !file.removed));
   $("task-submit").disabled = $("task-files").disabled = !token;
   const open = new Set([...$("page").querySelectorAll("details[open]")].map((d) => d.dataset.key));
@@ -391,7 +450,7 @@ async function refresh() {
     await loadContents(tab, id, jobs, files);
     const latest = { agents, jobs, files, attacks, detail, ...log };
     if ($("problem").dataset.kind === "connection") showProblem("");
-    const seen = JSON.stringify([latest, tab, id, contents.has(id)]);
+    const seen = JSON.stringify([latest, tab, id, contents.size]);
     if (seen !== lastSeen) {
       lastSeen = seen;
       data = latest;
@@ -403,9 +462,12 @@ async function refresh() {
 }
 
 async function loadContents(tab, id, jobs, files) {
-  if (!token || contents.has(id)) return;
-  const waiting = jobs.some((job) => job.id === id && job.state === "needs_human" && job.result?.new_files.length);
-  if (tab === "jobs" && waiting) contents.set(id, await get(`/operator/jobs/${id}/new-files`));
+  if (!token) return;
+  for (const job of jobs) {
+    const waiting = job.state === "needs_human" && job.result?.new_files.length;
+    if (waiting && !contents.has(job.id)) contents.set(job.id, await get(`/operator/jobs/${job.id}/new-files`));
+  }
+  if (contents.has(id)) return;
   if (tab === "files" && files.some((file) => file.id === id)) contents.set(id, await get(`/operator/files/${id}`));
 }
 
@@ -458,10 +520,10 @@ function ask(title, text, confirm, then) {
   $("ask-title").textContent = title;
   $("ask-text").textContent = text;
   $("ask-confirm").textContent = confirm;
-  $("ask-reason").value = "";
+  $("ask-reason").value = "I decided this on the dashboard.";
   onConfirm = then;
   $("ask").showModal();
-  $("ask-reason").focus();
+  $("ask-confirm").focus();
 }
 
 $("ask-form").addEventListener("submit", (event) => {
@@ -475,13 +537,36 @@ $("ask-form").addEventListener("submit", (event) => {
 $("ask-cancel").addEventListener("click", () => $("ask").close());
 
 $("stop").addEventListener("click", () => ask("Stop everything?",
-  "Every agent request will be refused until you resume the network.", "Stop everything",
+  "No agent can do anything until you start again. Nothing is lost.", "Stop everything",
   (reason) => send("/network/stop", { reason })));
-$("resume").addEventListener("click", () => ask("Resume the network?",
-  "Agents can act again. Paused agents stay paused.", "Resume network",
+$("resume").addEventListener("click", () => ask("Start again?",
+  "Agents continue where they stopped. Paused agents stay paused.", "Start again",
   (reason) => send("/network/resume", { reason })));
 
-setUpTaskForm({ send, showProblem, openFile: (id) => get(`/operator/files/${id}`) });
+function complain(text) {
+  showProblem(text);
+  $("problem").scrollIntoView({ block: "center" });
+}
+
+const openFile = (id) => get(`/operator/files/${id}`);
+
+async function save(id) {
+  try {
+    const file = await openFile(id);
+    download(file.name, file.content);
+  } catch {
+    complain("Cannot download this file.");
+  }
+}
+
+$("waiting-show").addEventListener("click", () => {
+  location.hash = "#home";
+  render();
+  $("page").scrollIntoView({ block: "start" });
+});
+
+setUpTaskForm({ send, complain, openFile });
+setUpHome({ send, complain, save, token: () => token });
 
 // --- Start ----------------------------------------------------------------------------------------------
 
@@ -491,7 +576,7 @@ function takeToken() {
   const given = new URLSearchParams(location.hash.slice(1)).get("token");
   if (given) {
     sessionStorage.setItem("token", given);
-    history.replaceState(null, "", "#agents");
+    history.replaceState(null, "", "#home");
   }
   token = sessionStorage.getItem("token") ?? "";
 }

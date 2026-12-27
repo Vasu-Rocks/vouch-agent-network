@@ -79,8 +79,15 @@ filter_column sales, filter_test at least, filter_value 100."""
 FILE = """\
 Choose a type and a short name for a new file.
 
-- table: rows and columns, such as a list of people with marks
-- document: text, such as an explanation, a report or a story"""
+- table: several columns, or the person asks for a table, CSV or spreadsheet
+- document: text or a simple list, such as an explanation, a story, numbers or things to buy
+
+Examples:
+"Create a file with the letters A to E" is document, name letters.
+"Make a file that lists five animals" is document, name animals.
+"Make a file about gravity" is document, name gravity.
+"Create a table of 3 people with ages" is table, name people_ages.
+"Create a CSV of 3 colours" is table, name colours."""
 
 FILL_TABLE = """\
 Fill in a table exactly as asked. Give the column names, then the rows. Every row has one \
@@ -88,7 +95,12 @@ value for each column. Make up realistic data only if the task asks for made-up 
 example."""
 
 FILL_DOCUMENT = """\
-Write the text of a document exactly as asked, in simple words. Write only the text itself."""
+A person asks for a file. Write everything that goes inside it, as a list of lines, in simple \
+words. Never repeat the request. Write lists in full, with one item on each line.
+
+Examples:
+"Create a file with the letters A to C" has the lines "A", "B", "C".
+"Make a file about gravity" has whole sentences that explain gravity."""
 
 ANSWER = """\
 Do the person's task in simple, plain text. Give the full reply as a list of lines. Write \
@@ -154,7 +166,7 @@ class TableContent(BaseModel):
 
 
 class DocumentContent(BaseModel):
-    text: str = Field(min_length=1, max_length=5000)
+    lines: list[str] = Field(min_length=1, max_length=60)
 
 
 class Reply(BaseModel):
@@ -327,13 +339,18 @@ def as_csv(rows: list[list[str]]) -> str:
 
 
 def write_document(ai: AI, message: str) -> str:
-    return ai.ask(FILL_DOCUMENT, message, DocumentContent).text
+    text = "\n".join(ai.ask(FILL_DOCUMENT, message, DocumentContent).lines).strip()
+    if not text:
+        raise AIUnavailable(f"{ai.name} wrote an empty file")
+    return text
 
 
 def write_table(ai: AI, message: str) -> str:
     table = ai.ask(FILL_TABLE, message, TableContent)
     if any(len(row) != len(table.columns) for row in table.rows):
         raise AIUnavailable(f"{ai.name} made a table with uneven rows")
+    if not any(value.strip() for row in table.rows for value in row):
+        raise AIUnavailable(f"{ai.name} made an empty table")
     return as_csv([table.columns, *table.rows])
 
 

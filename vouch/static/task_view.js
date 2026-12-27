@@ -8,7 +8,7 @@ const MARKS = {
   done: ["Done", "good"], now: ["Now", "wait"], failed: ["Failed", "bad"], waiting: ["Waiting", ""],
   stopped: ["Stopped", ""],
 };
-const ATTEMPTS = 3; // The same as MAX_ATTEMPTS in agents/writer.py.
+export const ATTEMPTS = 3; // The same as MAX_ATTEMPTS in agents/writer.py.
 
 export function progress(job, jobs, agents) {
   const over = ["verified", "failed", "cancelled"].includes(job.state);
@@ -86,8 +86,8 @@ function partStep(name, attempts, job, paused) {
 
 // --- Proof ----------------------------------------------------------------------------------
 
-const CITATION = / \[([cq]\d{1,3}(?:, [cq]\d{1,3})*)\]$/;
-const OPINION = " [opinion]";
+export const CITATION = / \[([cq]\d{1,3}(?:, [cq]\d{1,3})*)\]$/;
+export const OPINION = " [opinion]";
 
 export function answerWithProof(job, jobs) {
   if (!job.proven) return unprovenAnswer(job);

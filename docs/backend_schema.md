@@ -190,6 +190,7 @@ The operator token is kept only in memory while the server runs, not in the data
 | `POST /operator/agents/{id}/pause` or `/resume` | Control an agent |
 | `POST /operator/jobs/{id}/cancel` or `/decide` | Control a job |
 | `POST /operator/network/stop` or `/resume` | Control everything |
+| `POST /operator/safety-tests/{name}` | Run an attack on a separate network, one at a time. Returns its report |
 
 ### Error codes
 | Code | Meaning |

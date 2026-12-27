@@ -4,6 +4,8 @@
 
 A calm control room: a person should see within five seconds who is active, what is happening and whether anything is wrong.
 
+- **Home is for everyone.** Everyday words, one column, larger text (17px) and one main button for each card. No IDs, skill names or action names.
+- Technical detail stays one click away, on the other tabs.
 - Text and tables first. No decorative charts, robots or glowing "AI" effects.
 - Every score can be opened to show how it was earned.
 - The stop button is always visible.
@@ -59,16 +61,18 @@ Numbers in tables use equal-width digits (`font-variant-numeric: tabular-nums`).
 | Progress step | Status word and dot, step name, one line on who is doing it |
 | Statement | Opens to show its proof. Its label is that of its weakest number |
 | Stop button | Solid red, top right, on every tab |
-| Attack result | Tried, response, trust before and after, got through yes or no |
+| Attack result | Tricks stopped out of all tried, any that were not, then every response and trust before and after |
+| Card | One request, decision, agent or safety test on Home and Safety tests |
+| Label on an answer | One plain sentence with a coloured edge, such as "Checked against your files" |
 
 ## States
 
 | State | Shows |
 |---|---|
-| Empty | What to do next, such as "No jobs yet. Run `python run.py demo`." |
+| Empty | What to do next, such as "Nothing yet. Your answers will appear here." |
 | Loading | Previous data stays visible |
 | Error | What failed and how to fix it |
-| Network stopped | Red banner across the page, with a resume button |
+| Network stopped | Red banner across the page, with a **Start again** button |
 
 ## Wording
 

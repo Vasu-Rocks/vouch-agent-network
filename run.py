@@ -22,6 +22,7 @@ import argparse
 import io
 import sys
 import time
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -164,6 +165,11 @@ def attack(names: list[str], keep: bool, port: int) -> None:
         print("Nothing.")
 
 
+def attack_separately(name: str) -> dict[str, Any]:
+    with LocalNetwork() as net:
+        return ATTACKS[name](net).as_dict()
+
+
 def keep_running(net: LocalNetwork, agents: list[Agent], pause: float) -> None:
     print("\nDashboard, with controls (keep this link private):")
     print(f"    {net.url}/#token={net.token}")
@@ -250,6 +256,7 @@ def main() -> None:
         else:
             agents = add_team(net, ai)
         if stays_open:
+            net.offer_safety_tests({name: partial(attack_separately, name) for name in ATTACKS})
             keep_running(net, agents, args.pause)
 
 

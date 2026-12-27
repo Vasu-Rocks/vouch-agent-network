@@ -8,7 +8,15 @@ from pydantic import BaseModel, ValidationError
 
 from agents import small_model
 from agents.ai import AI, AIUnavailable
-from agents.definitions import OPINION, Question, cite, in_words, one_line, problem_with_text
+from agents.definitions import (
+    OPINION,
+    Question,
+    cite,
+    in_words,
+    one_line,
+    problem_with_text,
+    report_changes,
+)
 from agents.formats import NotPossible, Plan
 from agents.writer import Part, Writer
 from vouch.jobs import MAX_INSTRUCTIONS
@@ -242,10 +250,8 @@ class AILead(Writer):
         self, job: dict[str, Any], task: str
     ) -> tuple[str, str] | None:
         changes = self.get(f"/jobs/{job['id']}")["changes"]
-        lines = [f"Created {file['name']}." for file in changes["created"]]
-        lines += [f"Removed {file['name']}. You can restore it." for file in changes["removed"]]
-        if lines:
-            return "\n".join(lines), "The network confirms these changes to files."
+        if done := report_changes(changes):
+            return done, "The network confirms these changes to files."
         if self.file_parts.get(job["id"]):
             return "No files were changed, because a person refused it.", "The change was refused."
         if self.plans.get(job["id"]):

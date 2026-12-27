@@ -16,17 +16,22 @@
       <button id="stop" class="danger" type="button">Stop everything</button>
     </div>
     <nav class="tabs" aria-label="Sections">
-      <a href="#agents">Agents</a>
-      <a href="#jobs">Jobs</a>
+      <a href="#home">Home</a>
       <a href="#files">Files</a>
-      <a href="#activity">Activity</a>
-      <a href="#attacks">Attacks</a>
+      <a href="#agents">Team</a>
+      <a href="#attacks">Safety tests</a>
+      <a href="#jobs">All work</a>
+      <a href="#activity">History</a>
     </nav>
   </header>
 
   <div id="stopped" class="banner stopped" hidden>
-    <p><strong>The network is stopped.</strong> Every agent request is refused.</p>
-    <button id="resume" type="button">Resume network</button>
+    <p><strong>Everything is stopped.</strong> No agent can do anything until you start again.</p>
+    <button id="resume" type="button">Start again</button>
+  </div>
+  <div id="waiting" class="banner waiting" role="status" hidden>
+    <p id="waiting-text"></p>
+    <button id="waiting-show" type="button">Show me</button>
   </div>
   <div id="problem" class="banner problem" role="alert" hidden></div>
   <div id="read-only" class="banner note" hidden>
@@ -35,10 +40,30 @@
   </div>
 
   <main>
+    <section id="home-ask" class="home-section" hidden>
+      <h2 id="home-title">What do you need?</h2>
+      <form id="home-form" class="card" aria-labelledby="home-title">
+        <div id="home-typing">
+          <textarea id="home-words" rows="3" maxlength="2000" aria-labelledby="home-title"
+            placeholder="Ask a question, or say what to write"></textarea>
+          <div id="home-examples" class="examples"><span class="muted">For example:</span></div>
+        </div>
+        <p id="home-no-ai">Add a table, and your team will work out the main facts in it. Typing a request
+          needs an AI model, which is off now. The README explains how to turn it on.</p>
+        <ul id="home-file-list" class="files" hidden></ul>
+        <div class="buttons">
+          <label class="file-button">Add a file<input id="home-files" type="file" accept=".csv,.txt,.md" multiple></label>
+          <button id="home-submit" type="submit">Start</button>
+        </div>
+        <p class="muted">Files can be tables (.csv) or text (.txt, .md). Use made-up data only. Your team
+          cannot search the internet, send messages or spend money.</p>
+      </form>
+    </section>
+
     <div id="page"></div>
 
     <section id="new-task" hidden>
-      <div class="heading"><h2>New task</h2><a href="#jobs">Back to jobs</a></div>
+      <div class="heading"><h2>New task, with all options</h2><a href="#home">Back to Home</a></div>
       <form id="task-form" class="panel">
         <label>Name for this task
           <input id="task-title" type="text" minlength="3" maxlength="120"
@@ -94,7 +119,7 @@
     <form id="ask-form" method="dialog">
       <h2 id="ask-title"></h2>
       <p id="ask-text"></p>
-      <label for="ask-reason">Reason, for the activity log</label>
+      <label for="ask-reason">Reason, for the history (you can change it)</label>
       <textarea id="ask-reason" rows="3" minlength="3" maxlength="300" required></textarea>
       <div class="buttons">
         <button id="ask-cancel" class="plain" type="button">Go back</button>

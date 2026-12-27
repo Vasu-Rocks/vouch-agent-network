@@ -1,6 +1,7 @@
 """The web app. Public routes are here; the others are in agent_api and operator_api."""
 
 import json
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -51,6 +52,8 @@ def create_app(
     app.state.operator_token = operator_token
     app.state.clock = clock
     app.state.attack_reports = []
+    app.state.safety_tests = {}  # Name: function that attacks a separate network. Set by run.py.
+    app.state.one_test = threading.Lock()
 
     app.mount("/static", FreshFiles(directory=STATIC_DIR), name="static")
 

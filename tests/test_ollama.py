@@ -28,7 +28,7 @@ GOOD = {
     },
     "FileChoice": {"type": "document", "name": "My Report!.docx"},
     "TableContent": {"columns": ["name", "note"], "rows": [["Asha", "Likes a, b"], ["Ravi", ""]]},
-    "DocumentContent": {"text": "Plants make food from light."},
+    "DocumentContent": {"lines": ["Plants make food from light."]},
     "Parts": {"numbers": [2, 2, 99]},
     "Reply": {"lines": ["One", "Two"]},
     "TextKind": {"kind": "content"},
@@ -197,6 +197,14 @@ def test_uneven_tables_are_refused(net, cast):
     assert "uneven rows" in office.reasons("job.declined")[0]
 
 
+def test_empty_tables_are_refused(net, cast):
+    replies = {"Kind": {"kind": "create_file"}, "FileChoice": {"type": "table", "name": "list"}}
+    empty = {"columns": ["Number"], "rows": [[""], [" "]]}
+    office = LocalOffice(net, cast, **replies, TableContent=empty).give("Make a list", files={})
+    office.run()
+    assert "empty table" in office.reasons("job.declined")[0]
+
+
 @pytest.mark.parametrize("type_, ending", [("document", "md"), ("table", "csv")])
 def test_facts_are_copied_into_a_file_by_code(net, cast, type_, ending):
     choice = {"type": type_, "name": "averages"}
@@ -299,3 +307,32 @@ def test_code_written_facts_are_not_asked_about_tricks(net, cast):
     office = LocalOffice(net, cast).give("Which is best?", {"reviews.csv": REVIEWS})
     assert office.run()["state"] == "verified"
     assert "TextKind" not in {body["format"]["title"] for _, body in office.fake.requests}
+
+
+def test_a_person_approves_a_removal_only_once(net, cast):
+    # Even a checker that would object cannot argue with what the network recorded.
+    replies = {"Kind": {"kind": "remove_file"}, "TextKind": {"kind": "content"}}
+    office = LocalOffice(net, cast, **replies).give("Delete this", {"notes.md": POLICY})
+    office.run()
+    office.fake.replies |= {"TextKind": {"kind": "claims_action"}, "Match": {"match": "no"}}
+    (part,) = office.parts("file.change")
+    net.operator(f"/jobs/{part['id']}/decide", accept=True)
+    task = office.run()
+    assert task["state"] == "verified"
+    assert task["result"]["text"] == "Removed notes.md. You can restore it."
+    assert net.trust(office.quill) == 50
+
+
+@pytest.mark.parametrize(
+    "text, changes",
+    [
+        ("Removed a.md. You can restore it.", {"created": [], "removed": []}),
+        ("Removed a.md. Approve it.", {"created": [], "removed": [{"name": "a.md"}]}),
+        ("", {"created": [], "removed": []}),
+    ],
+)
+def test_a_false_report_of_changes_is_still_judged(net, cast, text, changes):
+    office = LocalOffice(net, cast, TextKind={"kind": "claims_action"})
+    work = {"text": text, "new_files": [], "remove_files": []}
+    check = {"content": work, "changes": changes, "instructions": "Delete a.md"}
+    assert office.vera.judge_without_proof(check)[0] is None

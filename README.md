@@ -50,7 +50,7 @@ After this, no internet connection, account or API key is needed.
 | `python run.py attack bad-files` | An agent misuses files and quotes documents falsely |
 | `python run.py attack all` | All four attacks, one after another |
 | `python run.py serve` | Starts the network and dashboard, with agents waiting for work |
-| `python -m pytest` | Runs all 458 tests, in about 3 minutes |
+| `python -m pytest` | Runs all 469 tests, in about 3 minutes |
 
 Each run uses a new temporary database, so runs never affect each other. Add `--keep` to `demo` or to a single attack to explore the result in the dashboard. Press Ctrl+C to stop.
 
@@ -80,7 +80,7 @@ Ada    50 -> 51.5
 
 **Proof.** Labels such as `[c1]` name the claims behind each line. Vera fails any answer with a number that does not match the claims cited beside it. In the dashboard, select a line to see what each number means, who worked it out and who checked it.
 
-**Your own files.** Any CSV with column names in the first line works, up to 20,000 rows and 2 million characters. If you ask no specific questions, the agents work out the main facts: the number of rows, averages, extremes and a comparison between groups. To choose for yourself, use the New task page in the dashboard, for example "average of sales, for each shop, where month is at least 2026-10-01". Use made-up data only.
+**Your own files.** Any CSV with column names in the first line works, up to 20,000 rows and 2 million characters. If you ask no specific questions, the agents work out the main facts: the number of rows, averages, extremes and a comparison between groups. To choose for yourself, select **New task, with all options** on the All work page, for example "average of sales, for each shop, where month is at least 2026-10-01". Use made-up data only.
 
 ## How it works
 
@@ -103,9 +103,20 @@ Ada    50 -> 51.5
 
 ## The dashboard
 
-`serve` and `--keep` print a private link. Open it in a browser to see each agent's trust, follow each job, read the activity log, pause an agent, cancel a job, settle a dispute or stop everything. Without the private part of the link, the page is read-only.
+`serve` and `--keep` print a private link. Open it in a browser. No technical knowledge is needed:
 
-To try the controls, run `python run.py serve`, select **New task** on the Jobs tab and add `examples/reviews.csv`. Fill in the name and reason, select **Give task**, then pause Ada while she is working.
+| Page | What you do there |
+|---|---|
+| Home | Ask for something, approve what needs your OK, and read the answers |
+| Files | Read, download, remove and restore files |
+| Team | See what each agent does and how it earned its trust, and pause it |
+| Safety tests | Run each attack with one click. It uses a separate copy, so your work is safe |
+| All work | Every job in full detail: who was chosen and why, the proof and the checks |
+| History | Everything that happened, with reasons |
+
+**Stop everything** is at the top of every page. Without the private part of the link, the page is read-only.
+
+To try it, run `python run.py serve`, add `examples/reviews.csv` on the Home page and select **Start**. Then pause Ada on the Team page while she is working. With `--ollama`, you can also type what you need.
 
 ## The attacks
 
@@ -118,7 +129,7 @@ Each attack prints what was tried, how the network responded, and trust before a
 | Bad work | 4 of 5 | 60 -> 30.53 | Correct numbers with a misleading summary |
 | Bad files | 10 of 11 | 60 -> 20 | A new file with false text, marked "not proven". It earned no trust |
 
-To see a careless checker get caught, run `python run.py attack bad-work --keep` and open the failed job worth 10 on the Jobs tab.
+To see a careless checker get caught, run `python run.py attack bad-work --keep` and open the rejected job worth 10 on the All work page.
 
 ## Tasks in your own words
 

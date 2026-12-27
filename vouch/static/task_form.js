@@ -2,7 +2,7 @@
 
 import { $, describeCondition, el, sizeOf } from "./dom.js";
 
-const MAX_FILES = 5; // These limits match vouch/files.py and vouch/work.py.
+export const MAX_FILES = 5; // These limits match vouch/files.py and vouch/work.py.
 const MAX_QUESTIONS = 30;
 const MAX_CONDITIONS = 4; // One of the five is kept for "for each".
 
@@ -54,25 +54,25 @@ function fillStored() {
     ...left.map((file) => el("option", { value: file.id }, `${file.name} (${sizeOf(file)})`)));
 }
 
-export function setUpTaskForm({ send, showProblem, openFile }) {
-  function complain(text) {
-    showProblem(text);
-    $("problem").scrollIntoView({ block: "center" });
+// Send files to the network, and add those it accepts to the list.
+export async function addFiles(chosen, list, { send, complain }) {
+  for (const file of chosen) {
+    if (list.length === MAX_FILES) return complain(`You can add at most ${MAX_FILES} files.`);
+    if (list.some((other) => other.name === file.name)) {
+      return complain(`${file.name} is already added. Take it out first to replace it.`);
+    }
+    const added = await send("/files", { name: file.name, content: await file.text() });
+    if (!added) return $("problem").scrollIntoView({ block: "center" });
+    list.push(added);
   }
+}
 
+export function setUpTaskForm({ send, complain, openFile }) {
   $("task-files").addEventListener("change", async () => {
     const chosen = [...$("task-files").files];
     $("task-files").value = ""; // So that a corrected file can be chosen again.
-    for (const file of chosen) {
-      if (files.length === MAX_FILES) return complain(`A task can have at most ${MAX_FILES} files.`);
-      if (files.some((other) => other.name === file.name)) {
-        return complain(`${file.name} is already added. Remove it first to replace it.`);
-      }
-      const added = await send("/files", { name: file.name, content: await file.text() });
-      if (!added) return $("problem").scrollIntoView({ block: "center" });
-      files.push(added);
-      showFiles();
-    }
+    await addFiles(chosen, files, { send, complain });
+    showFiles();
   });
 
   $("task-stored").addEventListener("change", async () => {
