@@ -32,11 +32,10 @@ Run them with `python run.py attack all`, or with one click on the dashboard.
 
 ## AI log
 
-An AI coding assistant wrote most of the code, tests and documents. I chose the problem, set the direction, tried it and asked for changes. The [full log](https://github.com/Vasu-Rocks/vouch-agent-network/blob/main/docs/implementation_plan.md#ai-log) has every entry.
+An AI coding assistant wrote most of the code, tests and documents. I set the direction, tried it and asked for changes. The [full log](https://github.com/Vasu-Rocks/vouch-agent-network/blob/main/docs/implementation_plan.md#ai-log) has more examples.
 
 | Used AI for | What it got wrong | What was changed or rejected |
 |---|---|---|
-| Choosing a problem | Recommended Problem 3 | I rejected that and chose Problem 2 |
 | Signing rules | An innocent agent could have been blamed for impersonation | The agent's ID is now part of what is signed |
 | Workflow | Tied everything to one example task and always required a file | I asked for any task, with my own data. Files are now optional |
 | Checking quotes | "Accept returns" passed as proof, although the policy says "We cannot accept returns" | Quotes must be whole sentences |

@@ -126,7 +126,6 @@ Do not publish the resume, keys, tokens, databases or the `1/` folder in the rep
 
 | Decision | Reason |
 |---|---|
-| Problem 2 instead of Problem 3 | The user wants a project to show companies |
 | Agents work offline by default | The demo cannot fail because of a key or connection |
 | Claude is used only with `--claude` | Nobody spends money by accident |
 | Claude writes words, not numbers | Every number must match a checked claim |
@@ -145,7 +144,6 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 
 | Date | Used AI for | What it got wrong | What we changed or rejected |
 |---|---|---|---|
-| 27 Dec | Comparing the problems and drafting these files | It recommended Problem 3 | The user chose Problem 2 for its portfolio value |
 | 27 Dec | Designing the signing rules | The first draft did not sign the claimed agent ID, so an innocent agent could be blamed for impersonation | Added the ID to the signed content. Phase 1 needs a test for it |
 | 27 Dec | Writing phase 1 code and tests | The simultaneous-requests test still passed when the database write lock was removed, so it proved nothing about the lock | Added a test that fails without the lock. Then removed ten defences one at a time and confirmed a test caught each |
 | 27 Dec | Reviewing the trust rules | The plan did not mention that small jobs use up the repeat allowance, or that new agents depend on a person to vouch for them | Kept the rules simple and listed both as known limits in `trd.md` |
