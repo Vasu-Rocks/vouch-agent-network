@@ -90,15 +90,16 @@ def test_signature_covers_path_and_query(net, ada):
 
 
 def test_signature_covers_method_and_body(net, ada):
-    body = json.dumps({"stars": 5}).encode()
-    changed = json.dumps({"stars": 1}).encode()
+    path = "/jobs/job_missing/accept"
+    body = json.dumps({"reason": "I can do this."}).encode()
+    changed = json.dumps({"reason": "I can do that."}).encode()
 
     def send(content, method="POST"):
-        headers = net.headers(ada, "/echo", method, body)
+        headers = net.headers(ada, path, method, body)
         headers["Content-Type"] = "application/json"
-        return net.http.post("/echo", content=content, headers=headers)
+        return net.http.post(path, content=content, headers=headers)
 
-    assert send(body).json() == {"from": "Ada", "body": {"stars": 5}}
+    assert send(body).status_code == 404  # The signature is fine, but there is no such job.
     assert send(changed).status_code == 401
     assert send(body, method="GET").status_code == 401
 

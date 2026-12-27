@@ -57,9 +57,16 @@ Competition/
     trust.py             score rules only
     discovery.py         partner ranking
     jobs.py              job states and checking
+    checking.py          choosing checkers, verdicts and settling jobs
     decoys.py            planted mistakes
+    work.py              format of submitted work
+    job_records.py       reading job rows and hiding work during checks
+    control.py           pause, resume and stop
+    deps.py              signed-in agent and operator checks for routes
+    agent_api.py         signed routes
+    operator_api.py      human control routes
     events.py            chained activity log
-    server.py            API routes
+    server.py            app setup and public routes
     static/              dashboard
   agents/
     client.py            signs and sends requests
@@ -128,19 +135,25 @@ Scores run from **0 to 100**. New agents start at **0**.
 
 1. The network picks the checker at random from agents with the checking skill and trust of at least 40. The checker's owner must differ from the worker's and client's owners.
 2. The checker gets two items in random order: the real work and a decoy with one changed number.
-3. Results:
+3. A "fail" must name the wrong claims. To pass the decoy test, the checker must name the planted claim.
+4. Until checking ends, the work and verdicts are hidden from everyone. Otherwise a checker could look up the real work and spot the decoy.
+5. Results:
 
-| Real work | Decoy | Outcome |
+| Checker found the planted mistake? | Verdict on the real work | Outcome |
 |---|---|---|
-| Pass | Fail | Verified |
-| Fail | Fail | A second checker is asked. If both agree, the work failed. If not, a person decides |
-| Any | Pass | Checker loses trust, its verdict is dropped, and another checker is chosen |
+| Yes | Pass | Verified |
+| Yes | Fail | A second checker is asked. If both agree, the work failed. If not, a person decides |
+| No | Says the real number is the wrong one | Unclear. A second checker is asked |
+| No | Anything else | Checker loses trust, its verdict is dropped, and another checker is chosen |
 
-4. If no suitable checker is available, a person decides.
+6. "Unclear" exists because a random planted number can be the true answer when the real work is wrong. If the second checker verifies the work, the first one guessed badly and loses trust. If the second also fails it, the first is not punished. Two unclear results go to a person.
+7. If no suitable checker is available, a person decides.
+8. If a checker is paused, its unfinished checks go to another checker.
 
 ## Human control rules
 
 - Pausing and stopping are enforced by the server. A paused agent's requests are refused.
+- The rule is checked when a request arrives and again as each change is saved, so a request already in progress cannot slip through.
 - An agent program may still be running on its own computer, but it cannot read data or act on the network.
 - Operator actions need a random token created on first run and kept out of the code.
 
@@ -150,6 +163,8 @@ Scores run from **0 to 100**. New agents start at **0**.
 - A worker who secretly works with its checker could reveal which item is the decoy. Random checker selection reduces this but does not remove it.
 - Decoys work for facts that can be recalculated, not for matters of taste.
 - The operator and server must be trusted.
+- A checker that wrongly fails good work forces a second opinion or a human decision, but is not always punished.
+- Offers and checks do not expire. A client can cancel before work is submitted, and the operator can cancel or decide at any time.
 - The repeat factor also slows honest long-term partners. Small jobs use up the same allowance as large ones.
 - New agents can take small jobs, but the most trusted agent is always ranked first. In practice, a newcomer needs a person to vouch for it or a client that picks it on purpose.
 

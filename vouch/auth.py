@@ -6,10 +6,10 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from vouch import events, identity, trust
+from vouch import control, events, identity, trust
 from vouch.config import NONCE_KEEP_SECONDS, REQUEST_MAX_AGE_SECONDS
 from vouch.db import transaction
-from vouch.registry import get_agent
+from vouch.registry import get_agent, require_active
 
 
 def _remember_nonce(conn: sqlite3.Connection, agent_id: str, nonce: str, now: float) -> bool:
@@ -35,7 +35,7 @@ def _report_bad_signature(
     The claimed agent is the victim here, so its record is never changed.
     """
     others = conn.execute(
-        "SELECT id, name, public_key FROM agents WHERE id != ?", (claimed["id"],)
+        "SELECT id, name, public_key, status FROM agents WHERE id != ?", (claimed["id"],)
     ).fetchall()
     culprit = next(
         (a for a in others if identity.is_signed_by(a["public_key"], signature, message)), None
@@ -52,8 +52,9 @@ def _report_bad_signature(
             )
         # The nonce makes one forged request count once, however often it is resent.
         elif _remember_nonce(conn, culprit["id"], nonce, now):
-            conn.execute("UPDATE agents SET status = 'paused' WHERE id = ?", (culprit["id"],))
             trust.impersonated(conn, culprit["id"], claimed["name"])
+            if culprit["status"] == "active":
+                control.pause(conn, culprit["id"], "network", "Caught impersonating an agent.")
             events.record(
                 conn,
                 actor="network",
@@ -111,7 +112,5 @@ def authenticate(
     if not is_new:
         raise HTTPException(409, "This request was already used")
 
-    agent = get_agent(conn, agent_id)
-    if agent["status"] == "paused":
-        raise HTTPException(423, "This agent is paused")
-    return agent
+    require_active(conn, agent_id)
+    return get_agent(conn, agent_id)

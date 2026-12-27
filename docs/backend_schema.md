@@ -53,14 +53,15 @@ Trust is **not** stored here. It is calculated from `trust_changes`.
 | id | TEXT PK | |
 | parent_id | TEXT FK, nullable | Links Ada's job to Quill's |
 | retry_of | TEXT FK, nullable | Set when failed work is redone |
-| client_id | TEXT, nullable | Empty means the human operator |
-| worker_id | TEXT FK, nullable | |
+| client_id | TEXT FK, nullable | Empty means the human operator |
+| worker_id | TEXT FK | |
 | skill | TEXT | Skill needed |
 | title | TEXT | |
-| input | TEXT JSON | Such as the dataset name |
+| dataset | TEXT | Dataset name |
 | value | INTEGER | 1 to 20 |
 | state | TEXT | See [app_flow.md](app_flow.md#job-states) |
-| choice_reason | TEXT JSON | Ranked candidates and reasons |
+| choice | TEXT JSON | Ranked candidates, exclusions and reasons |
+| declined_by | TEXT JSON | Agents that turned the job down |
 | result | TEXT JSON, nullable | Submitted work |
 | created_at, updated_at | TEXT | |
 
@@ -72,8 +73,10 @@ Trust is **not** stored here. It is calculated from `trust_changes`.
 | checker_id | TEXT FK | |
 | round | INTEGER | 1, or 2 and above for further checkers |
 | is_decoy | INTEGER | **Never sent to agents** |
+| planted_claim | TEXT, nullable | Claim changed in the decoy. **Never sent to agents** |
 | content | TEXT JSON | Work shown to the checker |
-| verdict | TEXT, nullable | `pass` or `fail` |
+| verdict | TEXT, nullable | `pass`, `fail` or `void` |
+| wrong_claims | TEXT JSON | Claims the checker says are wrong |
 | reason | TEXT, nullable | Which claim is wrong and the expected value |
 | created_at | TEXT | |
 
@@ -154,6 +157,7 @@ The operator token is kept in a separate ignored file, not in the database.
 | `POST /jobs/{id}/submit` | Submit work | `job.work` |
 | `POST /checks/{id}` | Submit a verdict | `job.check` |
 | `POST /jobs/{id}/review` | Review a verified job | client only |
+| `POST /jobs/{id}/cancel` | Cancel before work is submitted | client only |
 
 ### Operator token needed
 | Method and path | Purpose |

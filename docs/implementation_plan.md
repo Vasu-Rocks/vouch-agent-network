@@ -14,9 +14,9 @@
 |---|---|
 | Project | Dumroo Hackathon, Problem 2 |
 | Deadline | 28 Dec 2026, 7:00 PM IST |
-| Done | Phases 0 to 2. All 86 tests pass |
-| Next | Phase 3, after approval |
-| Code written | Identity, registration, signed requests, activity log, trust and discovery in `vouch/` |
+| Done | Phases 0 to 3. All 162 tests pass |
+| Next | Phase 4, after approval |
+| Code written | Identity, registration, signed requests, activity log, trust, discovery, jobs, checking and human control in `vouch/` |
 | Repository | https://github.com/Vasu-Rocks/vouch-agent-network. Commit and push after each phase |
 
 ## Phases
@@ -40,10 +40,10 @@
 **Done when:** tests cover every trust rule in `trd.md`, including the limit on repeated jobs.
 
 ### Phase 3: Jobs, checks and human control
-- [ ] Build `jobs.py`, `decoys.py` and the remaining routes
-- [ ] Call `trust.work_verified`, `work_failed`, `reviewed` and `missed_decoy` when jobs settle
-- [ ] Add the operator route for `trust.vouched`
-- [ ] Add pause, cancel, stop and human decisions
+- [x] Build `jobs.py`, `checking.py`, `decoys.py` and the remaining routes
+- [x] Call `trust.work_verified`, `work_failed`, `reviewed` and `missed_decoy` when jobs settle
+- [x] Add the operator route for `trust.vouched`
+- [x] Add pause, cancel, stop and human decisions
 
 **Done when:** tests cover each job state, each checking outcome and stopping in the middle of a job.
 
@@ -52,6 +52,7 @@
 - [ ] Build Ada, Quill, Vera and the spare agents
 - [ ] Choose the optional AI model provider with the user
 - [ ] Add `python run.py demo`
+- [ ] Create the operator token on first run and store it in an ignored file
 
 **Done when:** one command completes the task offline and prints the brief and trust changes.
 
@@ -132,3 +133,6 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 27 Dec | Designing the signing rules | The first draft did not sign the claimed agent ID, so an innocent agent could be blamed for impersonation | Added the ID to the signed content. Phase 1 needs a test for it |
 | 27 Dec | Writing phase 1 code and tests | The simultaneous-requests test still passed when the database write lock was removed, so it proved nothing about the lock | Added a test that fails without the lock. Then removed ten defences one at a time and confirmed a test caught each |
 | 27 Dec | Reviewing the trust rules | The plan did not mention that small jobs use up the repeat allowance, or that new agents depend on a person to vouch for them | Kept the rules simple and listed both as known limits in `trd.md` |
+| 27 Dec | Planning the checking rules | The plan let anyone read the work during checking, so a checker could have compared copies and found the decoy | Work and verdicts stay hidden until checking ends |
+| 27 Dec | Planning the checking rules | A checker that always answered "fail" would never have been caught | A fail must name the wrong claims, and must include the planted one |
+| 27 Dec | Planning the checking rules | If the real work was wrong, a random planted number could be the true answer, and an honest checker would have been punished | That case is held until a second checker settles it |

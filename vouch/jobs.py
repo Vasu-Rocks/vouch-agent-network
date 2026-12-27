@@ -1,0 +1,271 @@
+"""Hiring and doing jobs.
+
+    offered -> accepted -> checking -> verified
+                              |-----> failed
+                              `-----> needs_human -> verified or failed
+
+Any unfinished job can be cancelled. checking.py handles everything after the
+work is submitted.
+"""
+
+import csv
+import json
+import secrets
+import sqlite3
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from vouch import checking, discovery, events, registry, trust
+from vouch.config import MAX_JOB_VALUE, Skill
+from vouch.db import transaction
+from vouch.job_records import FINISHED, load, name_of, require_state, set_state
+from vouch.work import Reason, Work
+
+
+class JobRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    skill: Skill
+    title: Annotated[str, Field(min_length=3, max_length=120)]
+    dataset: Annotated[str, Field(pattern=r"^[a-z_]{1,40}$")]
+    value: Annotated[int, Field(ge=1, le=MAX_JOB_VALUE)]
+    reason: Reason
+
+
+class AgentJobRequest(JobRequest):
+    worker_id: str
+    parent_id: str | None = None
+    retry_of: str | None = None
+
+
+# --- Hiring ----------------------------------------------------------------------
+
+
+def post_by_operator(conn: sqlite3.Connection, data_dir: Path, new: JobRequest) -> sqlite3.Row:
+    """The network chooses the worker. The person only describes the job."""
+    with transaction(conn):
+        choice = discovery.rank(conn, None, new.skill, new.value)
+        if not choice["candidates"]:
+            raise HTTPException(409, "No suitable agent is available for this job")
+        return _create(conn, data_dir, new, None, choice["candidates"][0]["id"], choice)
+
+
+def hire(
+    conn: sqlite3.Connection, data_dir: Path, client: dict[str, Any], new: AgentJobRequest
+) -> sqlite3.Row:
+    """An agent hires another agent that the network agrees is suitable."""
+    with transaction(conn):
+        registry.require_active(conn, client["id"])
+        if new.parent_id:
+            parent = load(conn, new.parent_id)
+            if parent["worker_id"] != client["id"]:
+                raise HTTPException(403, "The parent job belongs to another agent")
+            require_state(parent, "accepted")
+        if new.retry_of:
+            failed = load(conn, new.retry_of)
+            if failed["client_id"] != client["id"]:
+                raise HTTPException(403, "The failed job belongs to another agent")
+            require_state(failed, "failed")
+        choice = discovery.rank(conn, client["id"], new.skill, new.value)
+        if new.worker_id not in {agent["id"] for agent in choice["candidates"]}:
+            raise HTTPException(409, "That agent is not suitable for this job")
+        return _create(conn, data_dir, new, client["id"], new.worker_id, choice)
+
+
+def _create(
+    conn: sqlite3.Connection,
+    data_dir: Path,
+    new: JobRequest,
+    client_id: str | None,
+    worker_id: str,
+    choice: dict[str, Any],
+) -> sqlite3.Row:
+    if not _dataset_path(data_dir, new.dataset).is_file():
+        raise HTTPException(422, "Unknown dataset")
+    job_id = f"job_{secrets.token_hex(8)}"
+    now = events.now_text()
+    conn.execute(
+        """INSERT INTO jobs (id, parent_id, retry_of, client_id, worker_id, skill, title,
+                             dataset, value, state, choice, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'offered', ?, ?, ?)""",
+        (
+            job_id,
+            getattr(new, "parent_id", None),
+            getattr(new, "retry_of", None),
+            client_id,
+            worker_id,
+            new.skill,
+            new.title,
+            new.dataset,
+            new.value,
+            json.dumps(choice),
+            now,
+            now,
+        ),
+    )
+    events.record(
+        conn,
+        actor=client_id or trust.OPERATOR,
+        action="job.offered",
+        subject=job_id,
+        reason=new.reason,
+        details={"worker_id": worker_id, "value": new.value},
+    )
+    return load(conn, job_id)
+
+
+# --- Doing the job -----------------------------------------------------------------
+
+
+def _load_own(
+    conn: sqlite3.Connection, job_id: str, agent: dict[str, Any], role: str
+) -> sqlite3.Row:
+    """Load a job if this agent is its 'worker' or 'client', and may still act."""
+    registry.require_active(conn, agent["id"])
+    job = load(conn, job_id)
+    if job[f"{role}_id"] != agent["id"]:
+        raise HTTPException(403, f"Only the {role} of this job can do that")
+    return job
+
+
+def accept(conn: sqlite3.Connection, worker: dict[str, Any], job_id: str, reason: str) -> None:
+    with transaction(conn):
+        require_state(_load_own(conn, job_id, worker, "worker"), "offered")
+        set_state(conn, job_id, "accepted")
+        events.record(
+            conn, actor=worker["id"], action="job.accepted", subject=job_id, reason=reason
+        )
+
+
+def decline(conn: sqlite3.Connection, worker: dict[str, Any], job_id: str, reason: str) -> None:
+    """Turn down an offer. The network offers the job to the next best agent."""
+    with transaction(conn):
+        job = _load_own(conn, job_id, worker, "worker")
+        require_state(job, "offered")
+        events.record(
+            conn, actor=worker["id"], action="job.declined", subject=job_id, reason=reason
+        )
+        declined = [*json.loads(job["declined_by"]), worker["id"]]
+        choice = discovery.rank(conn, job["client_id"], job["skill"], job["value"])
+        remaining = [a for a in choice["candidates"] if a["id"] not in declined]
+        if not remaining:
+            _cancel(conn, job_id, "network", "Every suitable agent declined this job.")
+            return
+        conn.execute(
+            "UPDATE jobs SET worker_id = ?, declined_by = ?, choice = ? WHERE id = ?",
+            (remaining[0]["id"], json.dumps(declined), json.dumps(choice), job_id),
+        )
+        set_state(conn, job_id, "offered")
+        events.record(
+            conn,
+            actor="network",
+            action="job.offered",
+            subject=job_id,
+            reason=f"{worker['name']} declined, and {remaining[0]['name']} ranked next.",
+            details={"worker_id": remaining[0]["id"], "value": job["value"]},
+        )
+
+
+def submit(
+    conn: sqlite3.Connection, worker: dict[str, Any], job_id: str, work: Work, reason: str
+) -> None:
+    with transaction(conn):
+        require_state(_load_own(conn, job_id, worker, "worker"), "accepted")
+        conn.execute("UPDATE jobs SET result = ? WHERE id = ?", (work.model_dump_json(), job_id))
+        events.record(
+            conn, actor=worker["id"], action="job.submitted", subject=job_id, reason=reason
+        )
+        checking.start_round(conn, job_id)
+
+
+def review(
+    conn: sqlite3.Connection, client: dict[str, Any], job_id: str, stars: int, comment: str
+) -> None:
+    with transaction(conn):
+        job = _load_own(conn, job_id, client, "client")
+        require_state(job, "verified")
+        if conn.execute("SELECT 1 FROM reviews WHERE job_id = ?", (job_id,)).fetchone():
+            raise HTTPException(409, "This job is already reviewed")
+        weight = trust.reviewed(conn, job["worker_id"], client["id"], stars, job_id)
+        conn.execute(
+            """INSERT INTO reviews (job_id, reviewer_id, stars, comment, weight, created_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (job_id, client["id"], stars, comment, weight, events.now_text()),
+        )
+        events.record(
+            conn,
+            actor=client["id"],
+            action="job.reviewed",
+            subject=job_id,
+            reason=comment,
+            details={"stars": stars, "weight": weight},
+        )
+
+
+def read_data(
+    conn: sqlite3.Connection, data_dir: Path, agent: dict[str, Any], job_id: str
+) -> list[dict[str, str]]:
+    """Give a dataset to the job's worker or current checker, and to nobody else."""
+    with transaction(conn):
+        registry.require_active(conn, agent["id"])
+        job = load(conn, job_id)
+        is_worker = job["worker_id"] == agent["id"] and job["state"] == "accepted"
+        is_checker = conn.execute(
+            "SELECT 1 FROM checks WHERE job_id = ? AND checker_id = ? AND verdict IS NULL",
+            (job_id, agent["id"]),
+        ).fetchone()
+        if not (is_worker or is_checker):
+            raise HTTPException(403, "Only the job's worker or current checker can read its data")
+        events.record(
+            conn,
+            actor=agent["id"],
+            action="data.read",
+            subject=job_id,
+            reason=f"{agent['name']} read '{job['dataset']}' to "
+            f"{'do' if is_worker else 'check'} this job.",
+        )
+    with _dataset_path(data_dir, job["dataset"]).open(encoding="utf-8", newline="") as file:
+        return list(csv.DictReader(file))
+
+
+def _dataset_path(data_dir: Path, name: str) -> Path:
+    # Names contain only letters and underscores, so they cannot leave the folder.
+    return data_dir / f"{name}.csv"
+
+
+def offers_for(conn: sqlite3.Connection, worker_id: str) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """SELECT id, client_id, skill, title, dataset, value FROM jobs
+           WHERE worker_id = ? AND state = 'offered' ORDER BY created_at""",
+        (worker_id,),
+    ).fetchall()
+    return [{**dict(row), "client_name": name_of(conn, row["client_id"])} for row in rows]
+
+
+# --- Cancelling --------------------------------------------------------------------
+
+
+def _cancel(conn: sqlite3.Connection, job_id: str, actor: str, reason: str) -> None:
+    checking.void_unfinished(conn, job_id)
+    set_state(conn, job_id, "cancelled")
+    events.record(conn, actor=actor, action="job.cancelled", subject=job_id, reason=reason)
+
+
+def cancel_by_client(
+    conn: sqlite3.Connection, client: dict[str, Any], job_id: str, reason: str
+) -> None:
+    """A client can cancel only before the work is submitted, not to avoid a verdict."""
+    with transaction(conn):
+        require_state(_load_own(conn, job_id, client, "client"), "offered", "accepted")
+        _cancel(conn, job_id, client["id"], reason)
+
+
+def cancel_by_operator(conn: sqlite3.Connection, job_id: str, reason: str) -> None:
+    with transaction(conn):
+        job = load(conn, job_id)
+        if job["state"] in FINISHED:
+            raise HTTPException(409, f"This job is already '{job['state']}'")
+        _cancel(conn, job_id, trust.OPERATOR, reason)

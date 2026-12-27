@@ -1,0 +1,72 @@
+"""Routes for the human operator. They keep working while the network is stopped."""
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends
+from pydantic import Field
+
+from vouch import checking, control, jobs, registry, trust
+from vouch.agent_api import WithReason
+from vouch.config import MAX_TRUST
+from vouch.db import transaction
+from vouch.deps import Conn, DataDir, require_operator, require_running
+from vouch.job_records import load, public_view
+
+router = APIRouter(prefix="/operator", dependencies=[Depends(require_operator)])
+
+
+class NewVouch(WithReason):
+    points: Annotated[float, Field(gt=0, le=MAX_TRUST)]
+
+
+class Decision(WithReason):
+    accept: bool
+
+
+@router.post("/jobs", status_code=201, dependencies=[Depends(require_running)])
+def post_job(new: jobs.JobRequest, conn: Conn, data_dir: DataDir) -> dict[str, Any]:
+    return public_view(conn, jobs.post_by_operator(conn, data_dir, new))
+
+
+@router.post("/jobs/{job_id}/cancel")
+def cancel_job(job_id: str, new: WithReason, conn: Conn) -> dict[str, Any]:
+    jobs.cancel_by_operator(conn, job_id, new.reason)
+    return public_view(conn, load(conn, job_id))
+
+
+@router.post("/jobs/{job_id}/decide")
+def decide_job(job_id: str, new: Decision, conn: Conn) -> dict[str, Any]:
+    checking.decide(conn, job_id, new.accept, new.reason)
+    return public_view(conn, load(conn, job_id))
+
+
+@router.post("/agents/{agent_id}/vouch")
+def vouch_for_agent(agent_id: str, new: NewVouch, conn: Conn) -> dict[str, Any]:
+    with transaction(conn):
+        registry.get_agent(conn, agent_id)
+        trust.vouched(conn, agent_id, new.points, new.reason)
+    return registry.get_agent(conn, agent_id)
+
+
+@router.post("/agents/{agent_id}/pause")
+def pause_agent(agent_id: str, new: WithReason, conn: Conn) -> dict[str, Any]:
+    control.pause_by_operator(conn, agent_id, new.reason)
+    return registry.get_agent(conn, agent_id)
+
+
+@router.post("/agents/{agent_id}/resume")
+def resume_agent(agent_id: str, new: WithReason, conn: Conn) -> dict[str, Any]:
+    control.resume_agent(conn, agent_id, new.reason)
+    return registry.get_agent(conn, agent_id)
+
+
+@router.post("/network/stop")
+def stop_network(new: WithReason, conn: Conn) -> dict[str, str]:
+    control.set_network(conn, "stopped", new.reason)
+    return {"network": "stopped"}
+
+
+@router.post("/network/resume")
+def resume_network(new: WithReason, conn: Conn) -> dict[str, str]:
+    control.set_network(conn, "running", new.reason)
+    return {"network": "running"}

@@ -163,3 +163,19 @@ def get_agent(conn: sqlite3.Connection, agent_id: str) -> dict[str, Any]:
 
 def list_agents(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return [_profile(row) for row in conn.execute(PROFILE_QUERY + " ORDER BY agents.name")]
+
+
+def network_state(conn: sqlite3.Connection) -> str:
+    return conn.execute("SELECT value FROM settings WHERE key = 'network_state'").fetchone()[0]
+
+
+def require_active(conn: sqlite3.Connection, agent_id: str) -> None:
+    """Refuse an agent that may not act.
+
+    This runs when a request arrives and again inside each change, so a request
+    already in progress cannot slip through after someone presses stop.
+    """
+    if network_state(conn) == "stopped":
+        raise HTTPException(423, "The operator has stopped the network")
+    if get_agent(conn, agent_id)["status"] == "paused":
+        raise HTTPException(423, "This agent is paused")

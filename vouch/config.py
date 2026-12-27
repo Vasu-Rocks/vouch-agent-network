@@ -42,3 +42,8 @@ HIREABLE_SKILLS: dict[str, set[str]] = {
     "reviews.analyze": {"job.work", "data.read"},
     "brief.write": {"job.work"},
 }
+
+# --- Checking ------------------------------------------------------------------
+
+MIN_CHECKER_TRUST = 40
+CHECKER_PERMISSIONS = {"job.check", "data.read"}

@@ -97,10 +97,10 @@ Every button records an event with the operator's reason. A failed action shows 
 ## Job states
 
 ```
-open -> offered -> accepted -> submitted -> checking -> verified -> reviewed
-                                               |-----> failed
-                                               `-----> needs_human -> verified or failed
+offered -> accepted -> checking -> verified
+                          |-----> failed
+                          `-----> needs_human -> verified or failed
 
 Any unfinished state -> cancelled
-Offer declined or expired -> open
+Offer declined -> offered to the next ranked agent, or cancelled if there is none
 ```

@@ -1,5 +1,6 @@
 """Shared test helpers. Everything goes through the public API, as an attacker would."""
 
+import json
 import time
 from dataclasses import dataclass
 
@@ -7,8 +8,11 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 
+from tests.team import Team
 from vouch import db, identity, trust
-from vouch.server import CurrentAgent, create_app
+from vouch.server import create_app
+
+OPERATOR_TOKEN = "test-operator-token"
 
 
 @dataclass
@@ -23,13 +27,10 @@ class Network:
     def __init__(self, db_path):
         self.db_path = db_path
         self.now = time.time()
-        app = create_app(db_path, clock=lambda: self.now)
-
-        # Phase 1 has no signed POST route yet, so tests add one.
-        @app.post("/echo")
-        def echo(body: dict, agent: CurrentAgent):
-            return {"from": agent["name"], "body": body}
-
+        data_dir = db_path.parent / "data"
+        data_dir.mkdir()
+        (data_dir / "reviews.csv").write_text("id,rating\n1,5\n2,2\n", encoding="utf-8")
+        app = create_app(db_path, OPERATOR_TOKEN, data_dir, clock=lambda: self.now)
         self.http = TestClient(app)
         self.conn = db.connect(db_path)
 
@@ -94,6 +95,19 @@ class Network:
     def get(self, path, headers):
         return self.http.get(path, headers=headers)
 
+    def act(self, account, path, body=None):
+        """Send a signed request: POST with a body, or GET without one."""
+        method = "GET" if body is None else "POST"
+        content = b"" if body is None else json.dumps(body).encode()
+        headers = self.headers(account, path, method, content)
+        headers["Content-Type"] = "application/json"
+        return self.http.request(method, path, content=content, headers=headers)
+
+    def operator(self, path, reason="Test reason.", **body):
+        headers = {"X-Operator-Token": OPERATOR_TOKEN}
+        body = {"reason": reason, **body}
+        return self.http.post(f"/operator{path}", json=body, headers=headers)
+
     def status(self, account):
         return self.http.get(f"/agents/{account.id}").json()["status"]
 
@@ -107,7 +121,8 @@ class Network:
 @pytest.fixture
 def net(tmp_path):
     network = Network(tmp_path / "test.db")
-    yield network
+    with network.http:  # Keeps one event loop open, which is much faster.
+        yield network
     network.conn.close()
 
 
@@ -119,3 +134,8 @@ def ada(net):
 @pytest.fixture
 def mallory(net):
     return net.agent("Mallory", net.owner("Shady Works"))
+
+
+@pytest.fixture
+def team(net):
+    return Team(net)

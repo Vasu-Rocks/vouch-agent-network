@@ -35,6 +35,54 @@ CREATE TABLE IF NOT EXISTS nonces (
     PRIMARY KEY (agent_id, nonce)
 );
 
+CREATE TABLE IF NOT EXISTS jobs (
+    id           TEXT PRIMARY KEY,
+    parent_id    TEXT REFERENCES jobs(id),
+    retry_of     TEXT REFERENCES jobs(id),
+    client_id    TEXT REFERENCES agents(id),  -- Empty means the human operator.
+    worker_id    TEXT NOT NULL REFERENCES agents(id),
+    skill        TEXT NOT NULL,
+    title        TEXT NOT NULL,
+    dataset      TEXT NOT NULL,
+    value        INTEGER NOT NULL,
+    state        TEXT NOT NULL CHECK (state IN ('offered', 'accepted', 'checking', 'needs_human',
+                                                'verified', 'failed', 'cancelled')),
+    choice       TEXT NOT NULL,
+    declined_by  TEXT NOT NULL DEFAULT '[]',
+    result       TEXT,
+    created_at   TEXT NOT NULL,
+    updated_at   TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS checks (
+    id             TEXT PRIMARY KEY,
+    job_id         TEXT NOT NULL REFERENCES jobs(id),
+    checker_id     TEXT NOT NULL REFERENCES agents(id),
+    round          INTEGER NOT NULL,
+    is_decoy       INTEGER NOT NULL,
+    planted_claim  TEXT,
+    content        TEXT NOT NULL,
+    verdict        TEXT CHECK (verdict IN ('pass', 'fail', 'void')),
+    wrong_claims   TEXT NOT NULL DEFAULT '[]',
+    reason         TEXT,
+    created_at     TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+    job_id       TEXT PRIMARY KEY REFERENCES jobs(id),
+    reviewer_id  TEXT NOT NULL REFERENCES agents(id),
+    stars        INTEGER NOT NULL,
+    comment      TEXT NOT NULL,
+    weight       REAL NOT NULL,
+    created_at   TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key    TEXT PRIMARY KEY,
+    value  TEXT NOT NULL
+);
+INSERT OR IGNORE INTO settings VALUES ('network_state', 'running');
+
 CREATE TABLE IF NOT EXISTS trust_changes (
     id               INTEGER PRIMARY KEY,
     agent_id         TEXT NOT NULL REFERENCES agents(id),
@@ -72,6 +120,7 @@ def connect(path: str | Path) -> sqlite3.Connection:
     conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA synchronous = NORMAL")  # Safe with WAL, and much faster.
     return conn
 
 
