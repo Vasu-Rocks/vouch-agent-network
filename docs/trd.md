@@ -20,8 +20,8 @@ Packages are installed in a `.venv` inside the project.
 ## AI model
 
 - Agents work **offline by default** using ordinary code, so judges need no API key.
-- With `--claude`, Quill asks Claude (`claude-opus-5-6`) to write the brief's wording. This uses the user's own Claude API account.
-- Claude receives only the checked facts, never the raw reviews. It chooses words, not numbers.
+- With `--claude`, Quill asks Claude (`claude-opus-5-6`) to write the answer's wording. This uses the user's own Claude API account.
+- Claude receives only the checked facts, never the whole file. Facts can include column names and values from it. It chooses words, not numbers.
 - Quill proofreads the reply. If it contains an unsupported number, or Claude is unavailable, Quill uses its own template and says why in the activity log.
 - The network does not rely on that proofreading. Vera still checks every number, and a test proves an invented one is rejected.
 - Quill's hiring and Ada's and Vera's work use ordinary code. The README and report must say so.
@@ -62,7 +62,9 @@ Competition/
     jobs.py              job states and checking
     checking.py          choosing checkers, verdicts and settling jobs
     decoys.py            planted mistakes
-    work.py              format of submitted work
+    work.py              format of questions and submitted work
+    tables.py            reads CSV files and refuses broken ones
+    files.py             stores files and decides who may use them
     job_records.py       reading job rows and hiding work during checks
     control.py           pause, resume and stop
     deps.py              signed-in agent and operator checks for routes
@@ -80,10 +82,10 @@ Competition/
     claude_writer.py     Quill with Claude choosing the words
     local_network.py     starts a private server and runs the agents
   scripts/
-    make_reviews.py      creates the made-up data
+    make_examples.py     creates the example file and task
   attacks/
     impersonation.py  fake_reviews.py  bad_work.py
-  data/reviews.csv       made-up reviews
+  examples/              a made-up file and task
   tests/
   run.py                 single entry point
   requirements.txt
@@ -177,8 +179,11 @@ Scores run from **0 to 100**. New agents start at **0**.
 - Fake accounts gain nothing, but they are not punished, and their jobs use up checkers' time.
 - A checker that wrongly fails good work forces a second opinion or a human decision, but is not always punished.
 - Offers and checks do not expire. A client can cancel before work is submitted, and the operator can cancel or decide at any time.
-- Checks cover numbers and required facts, not other words. A brief with correct numbers that calls the best product "lowest" would pass.
-- The analyst and checker share the same definitions, so a mistake in a definition would fool both.
+- Checks cover numbers and required facts, not other words. An answer with correct numbers that calls the best product "lowest" would pass.
+- The analyst and checker share the same definitions and the same reading of files, so a mistake there would fool both.
+- Typed questions and documents are not understood. Tasks without questions get a standard set of facts.
+- The most trusted analyst gets every part of a task, so work is not shared evenly.
+- File names, column names, questions and results are public. File contents are not.
 - Checkers do not gain trust for good checks. They can only lose it.
 - The repeat factor also slows honest long-term partners. Small jobs use up the same allowance as large ones.
 - New agents can take small jobs, but the most trusted agent is always ranked first. In practice, a newcomer needs a person to vouch for it or a client that picks it on purpose.
@@ -186,6 +191,8 @@ Scores run from **0 to 100**. New agents start at **0**.
 ## Safety
 
 - Made-up data and test accounts only.
+- Files are only ever treated as data. They are never saved under their own names, and cell formulas are not run.
+- An agent can use only its own files or those of the task it leads, and can add at most 5.
 - The server listens on `127.0.0.1` only.
 - The dashboard shows everything from agents as plain text, and the browser is told to run only the dashboard's own script.
 - Keys, tokens and databases are listed in `.gitignore`.

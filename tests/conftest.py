@@ -1,22 +1,22 @@
 """Shared test helpers. Everything goes through the public API, as an attacker would."""
 
-import csv
 import json
 import time
 from dataclasses import dataclass
-from pathlib import Path
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 
 from agents.client import Owner
+from agents.local_network import EXAMPLES, read_file
 from tests.team import Team
 from vouch import db, identity, trust
 from vouch.server import create_app
+from vouch.tables import read_table
 
 OPERATOR_TOKEN = "test-operator-token"
-REVIEWS = Path(__file__).parent.parent / "data" / "reviews.csv"
+SMALL_FILE = {"name": "reviews.csv", "content": "id,rating\n1,5\n2,2\n"}
 
 
 @dataclass
@@ -31,10 +31,8 @@ class Network:
     def __init__(self, db_path):
         self.db_path = db_path
         self.now = time.time()
-        data_dir = db_path.parent / "data"
-        data_dir.mkdir()
-        (data_dir / "reviews.csv").write_text("id,rating\n1,5\n2,2\n", encoding="utf-8")
-        app = create_app(db_path, OPERATOR_TOKEN, data_dir, clock=lambda: self.now)
+        self.files = {}
+        app = create_app(db_path, OPERATOR_TOKEN, clock=lambda: self.now)
         self.http = TestClient(app)
         self.conn = db.connect(db_path)
 
@@ -59,7 +57,7 @@ class Network:
             "name": name,
             "public_key": identity.public_hex(key),
             "description": "Test agent",
-            "skills": ["reviews.analyze"],
+            "skills": ["table.analyze"],
             "permissions": ["data.read", "job.work"],
         } | (signed or {})
         message = identity.profile_message(profile)
@@ -107,6 +105,21 @@ class Network:
         headers["Content-Type"] = "application/json"
         return self.http.request(method, path, content=content, headers=headers)
 
+    def file(self, account):
+        """The ID of a small file that this agent added. None if it is not allowed to."""
+        if account.id not in self.files:
+            response = self.act(account, "/files", SMALL_FILE)
+            if response.status_code != 201:
+                return "file_missing"
+            self.files[account.id] = response.json()["id"]
+        return self.files[account.id]
+
+    def add_file(self, content, name="reviews.csv"):
+        """Add a file as the operator."""
+        headers = {"X-Operator-Token": OPERATOR_TOKEN}
+        body = {"name": name, "content": content}
+        return self.http.post("/operator/files", json=body, headers=headers)
+
     def operator(self, path, reason="Test reason.", **body):
         headers = {"X-Operator-Token": OPERATOR_TOKEN}
         body = {"reason": reason, **body}
@@ -147,14 +160,21 @@ def team(net):
 
 @pytest.fixture(scope="session")
 def reviews():
-    with REVIEWS.open(encoding="utf-8", newline="") as file:
-        return list(csv.DictReader(file))
+    """The example file, as agents receive it."""
+    file = read_file(EXAMPLES / "reviews.csv")
+    return [read_table(file["name"], file["content"]).as_dict()]
+
+
+@pytest.fixture(scope="session")
+def questions():
+    """The questions in the example task."""
+    task = json.loads((EXAMPLES / "reviews_task.json").read_text(encoding="utf-8"))
+    return task["questions"]
 
 
 @pytest.fixture
-def cast(net):
-    """Real agents on a test network that uses the real reviews."""
-    (net.db_path.parent / "data" / "reviews.csv").write_bytes(REVIEWS.read_bytes())
+def cast(net, questions):
+    """Real agents on a test network."""
 
     class Cast:
         def add(self, kind, name, trust=50):
@@ -163,16 +183,21 @@ def cast(net):
                 net.vouch(agent, trust)
             return agent
 
-        def ask(self):
-            response = net.operator(
-                "/jobs", skill="brief.write", title="Write a brief", dataset="reviews", value=15
-            )
+        def ask(self, files=None, asked=None):
+            """Give the example task, or other files as {name: content}."""
+            if files is None:
+                example = read_file(EXAMPLES / "reviews.csv")
+                files, asked = {example["name"]: example["content"]}, questions
+            ids = [net.add_file(text, name).json()["id"] for name, text in files.items()]
+            task = {"skill": "task.lead", "title": "What does this show?", "value": 15}
+            response = net.operator("/jobs", files=ids, questions=asked or [], **task)
+            assert response.status_code == 201, response.text
             return response.json()["id"]
 
         def job(self, job_id):
             return net.http.get(f"/jobs/{job_id}").json()
 
         def analyses(self):
-            return [j for j in net.http.get("/jobs").json() if j["skill"] == "reviews.analyze"]
+            return [j for j in net.http.get("/jobs").json() if j["skill"] == "table.analyze"]
 
     return Cast()

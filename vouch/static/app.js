@@ -133,15 +133,10 @@ function jobsPage(id) {
         el("small", {}, `${item.client.name} hired ${item.worker.name}`)),
       el("td", { className: "number" }, String(item.value)),
       el("td", {}, status(item.state))));
-  const newTask = action("Ask for a brief", "", () => ask("Ask for a brief?",
-    "The network will choose a writer to summarise the made-up customer reviews.",
-    "Ask for a brief", (reason) => send("/jobs", {
-      skill: "brief.write", title: "Write a brief on our customer reviews",
-      dataset: "reviews", value: 15, reason,
-    })));
+  const newTask = action("New task", "", () => $("task").showModal());
   return page("Jobs", newTask,
     rows.length ? table(["Job", "Value", "State"], rows)
-      : "No jobs yet. Select “Ask for a brief” to start one.",
+      : "No jobs yet. Select “New task” to start one.",
     job ? jobDetail(job) : hint("Select a job to see who did it and how it was checked."));
 }
 
@@ -175,6 +170,7 @@ function jobDetail(job) {
       ["Client", agentLink(job.client.id, job.client.name)],
       ["Worker", agentLink(job.worker.id, job.worker.name)],
       ["Value", String(job.value)],
+      ["Files", job.files.map((file) => `${file.name} (${file.rows} rows)`).join(", ")],
       ...(job.parent_id ? [["Part of", el("a", { href: `#jobs/${job.parent_id}` }, "a larger job")]] : []),
       ...(job.retry_of ? [["Replaces", el("a", { href: `#jobs/${job.retry_of}` }, "a failed job")]] : []),
       ...(job.review ? [["Review", `${job.review.stars} out of 5. ${job.review.comment}`]] : []),
@@ -349,7 +345,9 @@ function showProblem(text, kind = "action") {
   $("problem").hidden = !text;
 }
 
+// Returns the server's answer, or null if nothing was changed.
 async function send(path, body) {
+  let result = null;
   showProblem("");
   try {
     const response = await fetch(`/operator${path}`, {
@@ -357,9 +355,11 @@ async function send(path, body) {
       headers: { "Content-Type": "application/json", "X-Operator-Token": token },
       body: JSON.stringify(body),
     });
-    if (!response.ok) {
+    if (response.ok) {
+      result = await response.json();
+    } else {
       const { detail } = await response.json().catch(() => ({}));
-      showProblem(`Nothing was changed. ${typeof detail === "string" ? detail : "The server refused the request"}.`);
+      showProblem(`Nothing was changed. ${typeof detail === "string" ? detail.replace(/\.$/, "") : "The server refused the request"}.`);
       if (response.status === 401) {
         token = "";
         sessionStorage.removeItem("token");
@@ -370,6 +370,7 @@ async function send(path, body) {
     showProblem("Cannot reach the server, so nothing was changed.");
   }
   await refresh();
+  return result;
 }
 
 // --- Asking for a reason ---------------------------------------------------------------------------
@@ -395,6 +396,24 @@ $("ask-form").addEventListener("submit", (event) => {
   onConfirm(reason);
 });
 $("ask-cancel").addEventListener("click", () => $("ask").close());
+
+// --- Giving a task ---------------------------------------------------------------------------------
+
+$("task-form").addEventListener("submit", async () => {
+  const [title, reason] = [$("task-title").value.trim(), $("task-reason").value.trim()];
+  const files = [];
+  for (const file of $("task-files").files) {
+    const added = await send("/files", { name: file.name, content: await file.text() });
+    if (!added) return;
+    files.push(added.id);
+  }
+  const job = await send("/jobs", { skill: "task.lead", title, files, value: 15, reason });
+  if (job) {
+    $("task-form").reset();
+    location.hash = `#jobs/${job.id}`;
+  }
+});
+$("task-cancel").addEventListener("click", () => $("task").close());
 
 $("stop").addEventListener("click", () => ask("Stop everything?",
   "Every agent request will be refused until you resume the network.", "Stop everything",

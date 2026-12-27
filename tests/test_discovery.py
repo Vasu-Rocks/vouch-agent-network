@@ -3,10 +3,10 @@ import pytest
 
 @pytest.fixture
 def quill(net):
-    return net.agent("Quill", trust=50, skills=["brief.write"], permissions=["job.hire", "job.work"])
+    return net.agent("Quill", trust=50, skills=["task.lead"], permissions=["job.hire", "job.work"])
 
 
-def discover(net, account, skill="reviews.analyze", value=10):
+def discover(net, account, skill="table.analyze", value=10):
     path = f"/discover?skill={skill}&value={value}"
     return net.get(path, net.headers(account, path))
 
@@ -48,7 +48,7 @@ def test_new_agents_can_take_small_jobs(net, quill):
 
 def test_agents_never_find_themselves_or_the_wrong_skill(net, quill):
     net.agent("Ada", trust=50)
-    result = discover(net, quill, skill="brief.write").json()
+    result = discover(net, quill, skill="task.lead").json()
     assert result == {"candidates": [], "excluded": []}
 
 
@@ -74,7 +74,7 @@ def test_search_is_logged_with_its_result(net, quill):
     assert event["action"] == "discovery.searched"
     assert event["actor"] == quill.id
     assert event["reason"] == (
-        "Quill needed 'reviews.analyze' for a job worth 10: Ada ranked first of 1."
+        "Quill needed 'table.analyze' for a job worth 10: Ada ranked first of 1."
     )
     assert names(event["details"]["candidates"]) == ["Ada"]
 

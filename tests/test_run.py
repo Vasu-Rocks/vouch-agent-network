@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 import httpx
+import pytest
 
 ROOT = Path(__file__).parent.parent
 
@@ -22,7 +23,7 @@ def run(*args):
 def test_demo_command_finishes_the_task():
     result = run("demo")
     assert result.returncode == 0, result.stderr
-    assert "Customers left 200 reviews" in result.stdout
+    assert "The number of rows is 200." in result.stdout
     assert "Quill  50 -> 53" in result.stdout
     assert "Ada    50 -> 51.5" in result.stdout
     assert "Activity log intact: yes" in result.stdout
@@ -54,13 +55,16 @@ def test_serve_keeps_agents_working(tmp_path):
         lines = [process.stdout.readline() for _ in range(4)]
         token = re.search(r"/#token=(\S+)", "".join(lines)).group(1)
         with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10) as http:
+            headers = {"X-Operator-Token": token}
+            file = {"name": "shops.csv", "content": "shop,sales\nLeeds,5\nYork,3\n"}
+            file_id = http.post("/operator/files", headers=headers, json=file).json()["id"]
             job = http.post(
                 "/operator/jobs",
-                headers={"X-Operator-Token": token},
+                headers=headers,
                 json={
-                    "skill": "brief.write",
-                    "title": "Write a brief",
-                    "dataset": "reviews",
+                    "skill": "task.lead",
+                    "title": "How are the shops doing?",
+                    "files": [file_id],
                     "value": 15,
                     "reason": "Testing the server.",
                 },
@@ -75,3 +79,27 @@ def test_serve_keeps_agents_working(tmp_path):
         process.kill()
         process.wait()
         process.stdout.close()
+
+
+def test_demo_works_with_your_own_files(tmp_path):
+    (tmp_path / "shops.csv").write_text("shop,sales\nLeeds,5\nYork,3\n", encoding="utf-8")
+    (tmp_path / "staff.csv").write_text("name\nAna\n", encoding="utf-8")
+    result = run(
+        "demo", "--file", str(tmp_path / "shops.csv"), "--file", str(tmp_path / "staff.csv")
+    )
+    assert result.returncode == 0, result.stderr
+    assert "The average sales is 4." in result.stdout
+    assert "From staff.csv:" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "content, reason",
+    [(b"a,b\n1\n", "expected 2 columns"), (b"a\n\xff\n", "not saved as UTF-8"), (None, "Cannot open")],
+)
+def test_a_bad_file_is_explained_without_a_crash(tmp_path, content, reason):
+    if content is not None:
+        (tmp_path / "bad.csv").write_bytes(content)
+    result = run("demo", "--file", str(tmp_path / "bad.csv"))
+    assert result.returncode == 1
+    assert reason in result.stderr
+    assert "Traceback" not in result.stderr

@@ -35,6 +35,16 @@ CREATE TABLE IF NOT EXISTS nonces (
     PRIMARY KEY (agent_id, nonce)
 );
 
+CREATE TABLE IF NOT EXISTS files (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    added_by    TEXT REFERENCES agents(id),  -- Empty means the human operator.
+    content     TEXT NOT NULL,
+    kinds       TEXT NOT NULL,
+    row_count   INTEGER NOT NULL,
+    created_at  TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS jobs (
     id           TEXT PRIMARY KEY,
     parent_id    TEXT REFERENCES jobs(id),
@@ -43,7 +53,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     worker_id    TEXT NOT NULL REFERENCES agents(id),
     skill        TEXT NOT NULL,
     title        TEXT NOT NULL,
-    dataset      TEXT NOT NULL,
+    files        TEXT NOT NULL,
+    questions    TEXT NOT NULL,
     value        INTEGER NOT NULL,
     state        TEXT NOT NULL CHECK (state IN ('offered', 'accepted', 'checking', 'needs_human',
                                                 'verified', 'failed', 'cancelled')),

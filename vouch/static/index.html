@@ -47,5 +47,25 @@
       </div>
     </form>
   </dialog>
+
+  <dialog id="task" aria-labelledby="task-heading">
+    <form id="task-form" method="dialog">
+      <h2 id="task-heading">New task</h2>
+      <p>Agents will work out the main facts in each file. They cannot read questions typed in
+        your own words yet. Use made-up data only.</p>
+      <label for="task-title">Name for this task</label>
+      <input id="task-title" type="text" minlength="3" maxlength="120" pattern=".*\S.*\S.*\S.*"
+        title="At least three characters" required>
+      <label for="task-files">Your CSV files, up to 5</label>
+      <input id="task-files" type="file" accept=".csv" multiple required>
+      <label for="task-reason">Reason, for the activity log</label>
+      <input id="task-reason" type="text" minlength="3" maxlength="300" pattern=".*\S.*\S.*\S.*"
+        title="At least three characters" required>
+      <div class="buttons">
+        <button id="task-cancel" class="plain" type="button">Go back</button>
+        <button type="submit">Give task</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

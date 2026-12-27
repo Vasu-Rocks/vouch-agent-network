@@ -1,14 +1,15 @@
-"""Create data/reviews.csv. Every product, review and date is made up.
+"""Create the example files. Every product, review and date is made up.
 
 The fixed seed means this always writes the same file.
 """
 
 import csv
+import json
 from datetime import date, timedelta
 from pathlib import Path
 from random import Random
 
-OUTPUT = Path(__file__).parent.parent / "data" / "reviews.csv"
+EXAMPLES = Path(__file__).parent.parent / "examples"
 
 # Product: (share of reviews, chance of a low rating, usual complaint)
 PRODUCTS = {
@@ -32,11 +33,43 @@ PRAISE = [
 MIXED = ["It is fine, nothing special.", "Does the job, but I expected a little more."]
 
 
-def main() -> None:
+# Words that show what a low-rated review complains about.
+THEMES = [
+    ["courier", "arrived", "deliver"],
+    ["broke", "cracked", "stopped working"],
+    ["noisy", "loud", "buzz"],
+    ["overpriced", "expensive", "price"],
+]
+
+
+def write_task() -> None:
+    """The questions a person might ask about the reviews."""
+
+    def ask(measure: str, column: str | None = None, *where: tuple[str, str, list[str]]) -> dict:
+        conditions = [{"column": c, "test": test, "values": values} for c, test, values in where]
+        return {"file": "reviews.csv", "measure": measure, "column": column, "where": conditions}
+
+    low = ("rating", "at most", ["2"])
+    task = {
+        "title": "What do customers think of our products?",
+        "files": ["reviews.csv"],
+        "questions": [
+            ask("count"),
+            ask("average", "rating"),
+            ask("count", None, low),
+            *(ask("average", "rating", ("product", "is", [name])) for name in sorted(PRODUCTS)),
+            *(ask("count", None, low, ("text", "contains", words)) for words in THEMES),
+        ],
+    }
+    text = json.dumps(task, indent=2) + "\n"
+    (EXAMPLES / "reviews_task.json").write_text(text, encoding="utf-8", newline="\n")
+
+
+def write_reviews() -> None:
     random = Random(2026)
     names = list(PRODUCTS)
     shares = [PRODUCTS[name][0] for name in names]
-    with OUTPUT.open("w", encoding="utf-8", newline="") as file:
+    with (EXAMPLES / "reviews.csv").open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file, lineterminator="\n")
         writer.writerow(["id", "date", "product", "rating", "text"])
         for number in range(1, 201):
@@ -54,4 +87,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    write_reviews()
+    write_task()

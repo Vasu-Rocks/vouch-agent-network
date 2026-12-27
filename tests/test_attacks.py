@@ -47,7 +47,7 @@ def test_bad_work():
     assert report.after["Rook"] < 31
     assert report.after["Lax"] == 30
     assert report.after["Ada"] == 51.5
-    assert "missing average_rating" in report.steps[3].response
+    assert "missing average rating" in report.steps[3].response
 
 
 # --- Break a defence, and the report must say so ----------------------------------------

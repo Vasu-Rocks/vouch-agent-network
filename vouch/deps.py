@@ -3,7 +3,6 @@
 import secrets
 import sqlite3
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, Header, HTTPException, Request
@@ -24,12 +23,7 @@ async def get_body(request: Request) -> bytes:
     return await request.body()
 
 
-def get_data_dir(request: Request) -> Path:
-    return request.app.state.data_dir
-
-
 Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
-DataDir = Annotated[Path, Depends(get_data_dir)]
 
 
 def get_current_agent(

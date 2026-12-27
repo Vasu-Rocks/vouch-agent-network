@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from agents.client import Agent, Refused
-from agents.local_network import LocalNetwork
+from agents.local_network import EXAMPLES, LocalNetwork, read_file
 
 
 @dataclass
@@ -82,12 +82,17 @@ def refusal_from(action: Callable[[], Any]) -> str | None:
     return None
 
 
-def hire(client: Agent, worker: Agent, value: int, title: str = "Analyse the reviews") -> str:
+def add_file(client: Agent) -> str:
+    """Add the example reviews as this agent's own file, and return its ID."""
+    return client.post("/files", read_file(EXAMPLES / "reviews.csv"))["id"]
+
+
+def hire(client: Agent, worker: Agent, value: int, file_id: str) -> str:
     request = {
         "worker_id": worker.id,
-        "skill": "reviews.analyze",
-        "title": title,
-        "dataset": "reviews",
+        "skill": "table.analyze",
+        "title": "Analyse the reviews",
+        "files": [file_id],
         "value": value,
         "reason": f"{client.name} chose {worker.name} for this job.",
     }

@@ -28,15 +28,15 @@ An agent can find a partner, prove its identity, complete a job and earn trust. 
 
 ## The real task
 
-A person asks for a short brief on a made-up set of customer reviews. Three agents complete it:
+A person gives a task and their own CSV files. The network has no data built in. The example is a made-up set of customer reviews. Three agents complete it:
 
 | Agent | Role | Does |
 |---|---|---|
-| Quill | Writer and lead | Takes the request, finds an analyst, writes the brief |
-| Ada | Analyst | Reads the reviews and produces numbered claims |
+| Quill | Writer and lead | Takes the task, finds an analyst for each file, writes the answer |
+| Ada | Analyst | Reads the file and produces numbered claims |
 | Vera | Checker | Recalculates the claims from the original data |
 
-This task was chosen because its numbers can be recalculated, so "good work" is not a matter of opinion.
+Questions about tables were chosen first because their numbers can be recalculated, so "good work" is not a matter of opinion.
 
 ## Included in the MVP
 
@@ -45,7 +45,7 @@ This task was chosen because its numbers can be recalculated, so "good work" is 
 | F1 | Profiles: skills, owner, permissions, trust | Agent profiles |
 | F2 | Signed identity for every agent and request | Prove who they are |
 | F3 | Ranked partner search, with the reason for each ranking | Discovery |
-| F4 | Three agents finish the review brief together | Teamwork |
+| F4 | Three agents finish a task on outside files together | Teamwork |
 | F5 | Trust score with a receipt for every change | Trust |
 | F6 | Activity log with a reason for every action | Human control |
 | F7 | Pause an agent, cancel a job, stop everything | Human control |

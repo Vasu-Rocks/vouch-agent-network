@@ -1,6 +1,6 @@
 # Workflow for Any Task
 
-**Status: proposed on 27 Dec. Not approved or built yet.**
+**Status: approved on 27 Dec. Step 1 is built. Steps 2 to 4 are not.**
 
 A person types a task and adds their own files. Nothing about the task or its data is built into the system. The customer reviews become just one example file.
 
@@ -55,14 +55,14 @@ Not everything can be proven in the same way, so every statement in the answer s
 
 ## Claims for any table
 
-Today a claim uses a fixed name such as `low_rating_count`. The new form works with any columns:
+Claims used to have fixed names such as `low_rating_count`. The new form works with any columns:
 
 ```json
 {
   "id": "c1",
   "measure": "average",
   "column": "rating",
-  "where": [{"column": "product", "test": "is", "value": "Breeze Fan"}],
+  "where": [{"column": "product", "test": "is", "values": ["Breeze Fan"]}],
   "value": 2.98
 }
 ```

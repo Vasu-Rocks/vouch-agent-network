@@ -1,0 +1,182 @@
+{
+  "title": "What do customers think of our products?",
+  "files": [
+    "reviews.csv"
+  ],
+  "questions": [
+    {
+      "file": "reviews.csv",
+      "measure": "count",
+      "column": null,
+      "where": []
+    },
+    {
+      "file": "reviews.csv",
+      "measure": "average",
+      "column": "rating",
+      "where": []
+    },
+    {
+      "file": "reviews.csv",
+      "measure": "count",
+      "column": null,
+      "where": [
+        {
+          "column": "rating",
+          "test": "at most",
+          "values": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "reviews.csv",
+      "measure": "average",
+      "column": "rating",
+      "where": [
+        {
+          "column": "product",
+          "test": "is",
+          "values": [
+            "Aero Kettle"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "reviews.csv",
+      "measure": "average",
+      "column": "rating",
+      "where": [
+        {
+          "column": "product",
+          "test": "is",
+          "values": [
+            "Breeze Fan"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "reviews.csv",
+      "measure": "average",
+      "column": "rating",
+      "where": [
+        {
+          "column": "product",
+          "test": "is",
+          "values": [
+            "Luma Lamp"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "reviews.csv",
+      "measure": "average",
+      "column": "rating",
+      "where": [
+        {
+          "column": "product",
+          "test": "is",
+          "values": [
+            "Nook Speaker"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "reviews.csv",
+      "measure": "count",
+      "column": null,
+      "where": [
+        {
+          "column": "rating",
+          "test": "at most",
+          "values": [
+            "2"
+          ]
+        },
+        {
+          "column": "text",
+          "test": "contains",
+          "values": [
+            "courier",
+            "arrived",
+            "deliver"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "reviews.csv",
+      "measure": "count",
+      "column": null,
+      "where": [
+        {
+          "column": "rating",
+          "test": "at most",
+          "values": [
+            "2"
+          ]
+        },
+        {
+          "column": "text",
+          "test": "contains",
+          "values": [
+            "broke",
+            "cracked",
+            "stopped working"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "reviews.csv",
+      "measure": "count",
+      "column": null,
+      "where": [
+        {
+          "column": "rating",
+          "test": "at most",
+          "values": [
+            "2"
+          ]
+        },
+        {
+          "column": "text",
+          "test": "contains",
+          "values": [
+            "noisy",
+            "loud",
+            "buzz"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "reviews.csv",
+      "measure": "count",
+      "column": null,
+      "where": [
+        {
+          "column": "rating",
+          "test": "at most",
+          "values": [
+            "2"
+          ]
+        },
+        {
+          "column": "text",
+          "test": "contains",
+          "values": [
+            "overpriced",
+            "expensive",
+            "price"
+          ]
+        }
+      ]
+    }
+  ]
+}

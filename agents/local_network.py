@@ -1,11 +1,12 @@
 """Starts a private network on this computer, for the demo and the attacks."""
 
+import json
 import secrets
 import socket
 import tempfile
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
@@ -17,6 +18,7 @@ from agents.client import Agent, Owner, Refused, result_of
 from vouch.server import create_app
 
 HOST = "127.0.0.1"
+EXAMPLES = Path(__file__).parent.parent / "examples"
 
 
 class LocalNetwork:
@@ -80,16 +82,30 @@ class LocalNetwork:
             )
         return agent
 
-    def ask_for_brief(self) -> str:
+    def give_task(
+        self, title: str, files: Sequence[Path], questions: Sequence[dict[str, Any]] = ()
+    ) -> str:
+        """Add files from outside the network, then ask for work on them."""
+        headers = {"X-Operator-Token": self.token}
+        file_ids = []
+        for path in files:
+            added = self.http.post("/operator/files", json=read_file(path), headers=headers)
+            file_ids.append(result_of(added)["id"])
         job = self.operator(
             "/jobs",
-            "The product team needs a summary for Monday.",
-            skill="brief.write",
-            title="Write a brief on our customer reviews",
-            dataset="reviews",
+            "I need an answer from these files.",
+            skill="task.lead",
+            title=title,
+            files=file_ids,
+            questions=list(questions),
             value=15,
         )
         return job["id"]
+
+    def give_example_task(self) -> str:
+        task = json.loads((EXAMPLES / "reviews_task.json").read_text(encoding="utf-8"))
+        files = [EXAMPLES / name for name in task["files"]]
+        return self.give_task(task["title"], files, task["questions"])
 
     def show_attack(self, report: dict[str, Any]) -> None:
         """Make an attack's result visible in the dashboard."""
@@ -112,6 +128,15 @@ class LocalNetwork:
 
     def log(self) -> dict[str, Any]:
         return result_of(self.http.get("/events?limit=500"))
+
+
+def read_file(path: Path) -> dict[str, str]:
+    try:
+        return {"name": path.name, "content": path.read_text(encoding="utf-8-sig")}
+    except UnicodeDecodeError as error:
+        raise SystemExit(f"{path.name} is not saved as UTF-8 text.") from error
+    except OSError as error:
+        raise SystemExit(f"Cannot open {path}: {error.strerror}.") from error
 
 
 def run_agents(agents: Iterable[Agent], pause: float = 0) -> bool:

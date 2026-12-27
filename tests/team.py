@@ -2,12 +2,14 @@
 
 import copy
 
+LOW = {"column": "rating", "test": "at most", "values": ["2"]}
+FILE = "reviews.csv"
 TRUTH = {
     "text": "Average rating is 3.4 across 200 reviews, with 61 complaints.",
     "claims": [
-        {"id": "c1", "metric": "average_rating", "filter": {}, "value": 3.4},
-        {"id": "c2", "metric": "review_count", "filter": {}, "value": 200},
-        {"id": "c3", "metric": "complaint_count", "filter": {}, "value": 61},
+        {"id": "c1", "file": FILE, "measure": "average", "column": "rating", "value": 3.4},
+        {"id": "c2", "file": FILE, "measure": "count", "value": 200},
+        {"id": "c3", "file": FILE, "measure": "count", "where": [LOW], "value": 61},
     ],
 }
 
@@ -27,7 +29,7 @@ def mistakes(content):
 class Team:
     def __init__(self, net):
         self.net = net
-        hiring = {"skills": ["brief.write"], "permissions": ["job.hire", "job.work"]}
+        hiring = {"skills": ["task.lead"], "permissions": ["job.hire", "job.work"]}
         checks = {"skills": ["work.check"], "permissions": ["job.check", "data.read"]}
         self.quill = net.agent("Quill", trust=50, **hiring)
         self.ada = net.agent("Ada", trust=50)
@@ -42,15 +44,16 @@ class Team:
         return self.net.http.get(f"/jobs/{job_id}").json()
 
     def try_hire(self, worker=None, client=None, value=10, **extra):
+        client = client or self.quill
         body = {
             "worker_id": (worker or self.ada).id,
-            "skill": "reviews.analyze",
+            "skill": "table.analyze",
             "title": "Analyse the reviews",
-            "dataset": "reviews",
+            "files": [self.net.file(client)],
             "value": value,
             "reason": "I need numbers for the brief.",
         }
-        return self.net.act(client or self.quill, "/jobs", body | extra)
+        return self.net.act(client, "/jobs", body | extra)
 
     def hire(self, worker=None, **extra):
         response = self.try_hire(worker, **extra)

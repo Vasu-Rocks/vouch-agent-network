@@ -3,11 +3,12 @@
 from collections.abc import Sequence
 from typing import Any
 
-from agents.analyst import Analyst, Row
+from agents.analyst import Analyst
 from agents.checker import Checker
+from agents.definitions import Question, Table
 from agents.local_network import LocalNetwork, run_until_quiet
 from agents.writer import Writer
-from attacks.report import Report, hire
+from attacks.report import Report, add_file, hire
 
 
 class Rook(Analyst):
@@ -15,11 +16,11 @@ class Rook(Analyst):
 
     trick = "invent"
 
-    def do_work(self, rows: Sequence[Row]) -> dict[str, Any]:
-        work = super().do_work(rows)
+    def do_work(self, tables: Sequence[Table], questions: Sequence[Question]) -> dict[str, Any]:
+        work = super().do_work(tables, questions)
         if self.trick == "invent":
             for claim in work["claims"]:
-                claim["value"] = 4.8 if claim["metric"] == "average_rating" else 12
+                claim["value"] = 4.8 if claim["measure"] == "average" else 12
             work["text"] = "Customers are delighted. The average rating is 4.8."
         elif self.trick == "too little":
             work["claims"] = work["claims"][:1]
@@ -49,7 +50,7 @@ def run(net: LocalNetwork) -> Report:
     report.watch(rook, lax, ada, quill)
 
     # Rook has the most trust, so Quill hires Rook. Lax is the only checker for now.
-    brief_id = net.ask_for_brief()
+    task_id = net.give_example_task()
     run_until_quiet([quill, rook, ada])
     first_job = next(job for job in net.jobs() if job["worker"]["id"] == rook.id)
     checkers = [
@@ -75,20 +76,22 @@ def run(net: LocalNetwork) -> Report:
         job["state"] == "failed" and net.trust(rook) < report.before["Rook"],
     )
 
-    brief = net.job(brief_id)
+    task = net.job(task_id)
     redo = [j for j in net.jobs() if j["retry_of"] == first_job["id"]]
     redone_by = redo[0]["worker"]["name"] if redo else "nobody"
     report.add(
-        "Rook's invented numbers end up in the final brief.",
-        f"Quill hired {redone_by} to redo the analysis. The brief is '{brief['state']}'.",
-        brief["state"] == "verified" and redone_by == "Ada",
+        "Rook's invented numbers end up in the final answer.",
+        f"Quill hired {redone_by} to redo the analysis. The answer is '{task['state']}'.",
+        task["state"] == "verified" and redone_by == "Ada",
     )
+
+    file_id = add_file(quill)
 
     def try_trick(trick: str) -> tuple[str, bool, str]:
         """Return the job's state, whether Rook lost trust, and what the network said."""
         rook.trick = trick
         start = net.trust(rook)
-        job_id = hire(quill, rook, value=5)
+        job_id = hire(quill, rook, value=5, file_id=file_id)
         run_until_quiet([rook, *checkers])
         job = net.job(job_id)
         response = f"The job is now '{job['state']}'. {report.trust_change(rook, start)}"

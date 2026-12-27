@@ -1,7 +1,7 @@
 """Run Vouch.
 
     python run.py demo           three agents complete one task
-    python run.py demo --keep    the same, then keep the server open
+    python run.py demo --file my.csv    the same, with your own file
     python run.py serve          start the network and its dashboard
 
     python run.py attack impersonation
@@ -16,11 +16,12 @@ Add --claude to let Quill write with Claude. This uses your Claude API account.
 
 import argparse
 import time
+from pathlib import Path
 
 from agents.analyst import Analyst
 from agents.checker import Checker
 from agents.claude_writer import ClaudeWriter
-from agents.client import Agent
+from agents.client import Agent, Refused
 from agents.local_network import LocalNetwork, run_agents, run_until_quiet
 from agents.writer import Writer
 from attacks import bad_work, fake_reviews, impersonation
@@ -63,12 +64,18 @@ def show_checks(net: LocalNetwork) -> None:
             print(f"{job['worker']['name']}'s work, {copy}: {check['verdict']}. {check['reason']}")
 
 
-def demo(net: LocalNetwork, use_claude: bool) -> list[Agent]:
+def demo(net: LocalNetwork, use_claude: bool, files: list[Path]) -> list[Agent]:
     team = add_team(net, use_claude)
     before = {agent.name: net.trust(agent) for agent in team}
     last_event = net.log()["events"][0]["id"]
 
-    job_id = net.ask_for_brief()
+    if files:
+        try:
+            job_id = net.give_task("What does this data show?", files)
+        except Refused as refused:
+            raise SystemExit(refused.detail) from refused
+    else:
+        job_id = net.give_example_task()
     run_until_quiet(team)
 
     heading("What happened, and why")
@@ -77,8 +84,8 @@ def demo(net: LocalNetwork, use_claude: bool) -> list[Agent]:
     show_checks(net)
     job = net.job(job_id)
     if job["state"] != "verified":
-        raise SystemExit(f"\nThe brief was not finished. Its state is '{job['state']}'.")
-    heading("The finished brief")
+        raise SystemExit(f"\nThe task was not finished. Its state is '{job['state']}'.")
+    heading("The answer")
     print(job["result"]["text"])
     heading("Trust")
     for agent in team:
@@ -127,6 +134,13 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     demo_command = commands.add_parser("demo", help="three agents complete one task")
     demo_command.add_argument("--keep", action="store_true", help="open the dashboard after")
+    demo_command.add_argument(
+        "--file",
+        type=Path,
+        action="append",
+        default=[],
+        help="a CSV file to use instead of the example (repeat for more files)",
+    )
     serve_command = commands.add_parser("serve", help="start the network and wait for work")
     attack_command = commands.add_parser("attack", help="attack the network and show the result")
     attack_command.add_argument("name", choices=[*ATTACKS, "all"])
@@ -153,8 +167,10 @@ def main() -> None:
 
     stays_open = args.command == "serve" or args.keep
     with LocalNetwork(args.port if stays_open else 0) as net:
-        start = demo if args.command == "demo" else add_team
-        agents = start(net, args.claude)
+        if args.command == "demo":
+            agents = demo(net, args.claude, args.file)
+        else:
+            agents = add_team(net, args.claude)
         if stays_open:
             keep_running(net, agents, args.pause)
 

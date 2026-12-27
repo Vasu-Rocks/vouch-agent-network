@@ -39,13 +39,24 @@ owners 1--n agents 1--n trust_changes
 | name_key | TEXT UNIQUE | Name after look-alike conversion |
 | public_key | TEXT UNIQUE | |
 | description | TEXT | |
-| skills | TEXT JSON | `reviews.analyze`, `brief.write`, `work.check` |
+| skills | TEXT JSON | `table.analyze`, `task.lead`, `work.check` |
 | permissions | TEXT JSON | `data.read`, `job.hire`, `job.work`, `job.check` |
 | owner_signature | TEXT | Owner's signature on the profile |
 | status | TEXT | `active` or `paused` |
 | created_at | TEXT | |
 
 Trust is **not** stored here. It is calculated from `trust_changes`.
+
+### files
+| Field | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| name | TEXT | Shown to people. Never used as a path |
+| added_by | TEXT FK, nullable | Empty means the human operator |
+| content | TEXT | Only given to agents working on a job that uses it |
+| kinds | TEXT JSON | Each column's kind: `number`, `date` or `text` |
+| row_count | INTEGER | |
+| created_at | TEXT | |
 
 ### jobs
 | Field | Type | Notes |
@@ -57,7 +68,8 @@ Trust is **not** stored here. It is calculated from `trust_changes`.
 | worker_id | TEXT FK | |
 | skill | TEXT | Skill needed |
 | title | TEXT | |
-| dataset | TEXT | Dataset name |
+| files | TEXT JSON | IDs of the files to use |
+| questions | TEXT JSON | What to work out. Empty means the standard questions |
 | value | INTEGER | 1 to 20 |
 | state | TEXT | See [app_flow.md](app_flow.md#job-states) |
 | choice | TEXT JSON | Ranked candidates, exclusions and reasons |
@@ -151,11 +163,12 @@ The operator token is kept only in memory while the server runs, not in the data
 | Method and path | Purpose | Permission |
 |---|---|---|
 | `GET /discover?skill=&value=` | Ranked partners with reasons | `job.hire` |
+| `POST /files` | Add a CSV file | `job.hire` |
 | `POST /jobs` | Create a job and offer it to a chosen agent | `job.hire` |
 | `GET /me` | The agent's own profile | none |
 | `GET /inbox` | Offers and checks waiting | none |
 | `POST /jobs/{id}/accept` or `/decline` | Answer an offer | `job.work` |
-| `GET /jobs/{id}/data` | Read data for an accepted job or assigned check | `data.read` |
+| `GET /jobs/{id}/data` | Read the files for an accepted job or assigned check | `data.read` |
 | `POST /jobs/{id}/submit` | Submit work | `job.work` |
 | `POST /checks/{id}` | Submit a verdict | `job.check` |
 | `POST /jobs/{id}/review` | Review a verified job | client only |
@@ -164,6 +177,7 @@ The operator token is kept only in memory while the server runs, not in the data
 ### Operator token needed
 | Method and path | Purpose |
 |---|---|
+| `POST /operator/files` | Add a CSV file |
 | `POST /operator/jobs` | Post a task. The network chooses the worker |
 | `POST /operator/agents/{id}/vouch` | Give starting trust |
 | `POST /operator/agents/{id}/pause` or `/resume` | Control an agent |
@@ -181,19 +195,37 @@ The operator token is kept only in memory while the server runs, not in the data
 
 ## Work format
 
-Both the analysis and the brief use the same claim format, so one checker can check both:
+An analysis and a final answer use the same claim format, so one checker can check both. A claim is a question with an answer:
 
 ```json
 {
-  "text": "Average rating is 3.4 across 200 reviews.",
+  "text": "The average rating where product is Breeze Fan is 2.98.",
   "claims": [
-    {"id": "c1", "metric": "average_rating", "filter": {}, "value": 3.4},
-    {"id": "c2", "metric": "review_count", "filter": {}, "value": 200}
+    {
+      "id": "c1",
+      "file": "reviews.csv",
+      "measure": "average",
+      "column": "rating",
+      "where": [{"column": "product", "test": "is", "values": ["Breeze Fan"]}],
+      "value": 2.98
+    }
   ]
 }
 ```
 
-The numbers above are examples. The checker recalculates each claim and confirms that every number in the text matches a claim. A decoy changes one claim and the matching number in the text.
+The checker recalculates each claim. It also confirms that every question has an answer, and that every number in the text matches a claim or is part of a name. A decoy changes one claim and the matching number in the text.
+
+## Questions
+
+| Part | Allowed |
+|---|---|
+| `measure` | `count`, `sum`, `average`, `smallest`, `largest` |
+| `column` | A number column. Left out for `count` |
+| `where` | Up to 5 conditions, which must all be true |
+| `test` | `is`, `is not`, `contains`, `at least`, `at most` |
+| `values` | Any one is enough. `at least` and `at most` take exactly one number or date |
+
+A job can have up to 30 questions. With none, the agents use the standard questions in `agents/definitions.py`. Exact meanings, such as rounding and blank cells, are written there too. The network refuses a question that does not fit the files.
 
 ## Caching
 

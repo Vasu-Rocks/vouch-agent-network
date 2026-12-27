@@ -5,9 +5,9 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from vouch import checking, discovery, jobs
+from vouch import checking, discovery, files, jobs
 from vouch.config import MAX_JOB_VALUE, Skill
-from vouch.deps import Conn, CurrentAgent, DataDir, require
+from vouch.deps import Conn, CurrentAgent, require
 from vouch.job_records import load, public_view
 from vouch.work import Reason, Work
 
@@ -55,12 +55,16 @@ def read_inbox(agent: CurrentAgent, conn: Conn) -> dict[str, Any]:
     }
 
 
-@router.post("/jobs", status_code=201)
-def hire(
-    new: jobs.AgentJobRequest, agent: CurrentAgent, conn: Conn, data_dir: DataDir
-) -> dict[str, Any]:
+@router.post("/files", status_code=201)
+def add_file(new: files.NewFile, agent: CurrentAgent, conn: Conn) -> dict[str, Any]:
     require(agent, "job.hire")
-    return public_view(conn, jobs.hire(conn, data_dir, agent, new))
+    return files.add(conn, new, agent)
+
+
+@router.post("/jobs", status_code=201)
+def hire(new: jobs.AgentJobRequest, agent: CurrentAgent, conn: Conn) -> dict[str, Any]:
+    require(agent, "job.hire")
+    return public_view(conn, jobs.hire(conn, agent, new))
 
 
 @router.post("/jobs/{job_id}/accept")
@@ -78,11 +82,9 @@ def decline(job_id: str, new: WithReason, agent: CurrentAgent, conn: Conn) -> di
 
 
 @router.get("/jobs/{job_id}/data")
-def read_data(
-    job_id: str, agent: CurrentAgent, conn: Conn, data_dir: DataDir
-) -> list[dict[str, str]]:
+def read_data(job_id: str, agent: CurrentAgent, conn: Conn) -> list[dict[str, Any]]:
     require(agent, "data.read")
-    return jobs.read_data(conn, data_dir, agent, job_id)
+    return jobs.read_data(conn, agent, job_id)
 
 
 @router.post("/jobs/{job_id}/submit")

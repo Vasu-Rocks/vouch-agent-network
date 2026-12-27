@@ -4,11 +4,11 @@ import pytest
 from pydantic import ValidationError
 
 from vouch.decoys import make_decoy
-from vouch.work import Work
+from vouch.work import Condition, Work
 
 
 def work(text, *values):
-    claims = [{"id": f"c{i}", "metric": "count", "value": v} for i, v in enumerate(values, 1)]
+    claims = [{"id": f"c{i}", "file": "a.csv", "measure": "count", "value": v} for i, v in enumerate(values, 1)]
     return Work.model_validate({"text": text, "claims": claims})
 
 
@@ -39,13 +39,20 @@ def test_shared_numbers_are_avoided():
     assert {make_decoy(original, Random(seed))[1] for seed in range(50)} == {"c3"}
 
 
-@pytest.mark.parametrize("value", ["3", True, None, float("nan"), float("inf"), 1e10])
+def test_numbers_that_are_also_names_are_avoided():
+    """Changing "Lamp 3" to "Lamp 4" in the text would give the decoy away."""
+    original = work("Lamp 3 sold 3. Lamp 5 sold 9.", 3, 9)
+    original.claims[0].where = [Condition(column="product", test="is", values=["Lamp 3"])]
+    assert {make_decoy(original, Random(seed))[1] for seed in range(50)} == {"c2"}
+
+
+@pytest.mark.parametrize("value", ["3", True, None, float("nan"), float("inf"), 1e15])
 def test_claims_must_be_ordinary_numbers(value):
     with pytest.raises(ValidationError):
         work("Text.", value)
 
 
 def test_claim_ids_must_be_unique():
-    claim = {"id": "c1", "metric": "count", "value": 1}
+    claim = {"id": "c1", "file": "a.csv", "measure": "count", "value": 1}
     with pytest.raises(ValidationError):
         Work.model_validate({"text": "Text.", "claims": [claim, claim]})

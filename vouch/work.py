@@ -1,34 +1,101 @@
-"""The format of submitted work: text, plus the numbered claims behind it."""
+"""The format of questions about tables, and of the work that answers them."""
 
-from typing import Annotated
+import json
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from vouch.tables import DATE, to_number
 
 # Used in a verdict when the text itself is wrong, not one of the claims.
 TEXT = "text"
 
+MAX_QUESTIONS = 30
+MAX_CLAIMS = 60  # Enough for a final answer that combines several files.
+
 Reason = Annotated[str, Field(min_length=3, max_length=300)]
-Number = Annotated[float, Field(ge=-1e9, le=1e9, strict=True)]
-WholeNumber = Annotated[int, Field(ge=-(10**9), le=10**9, strict=True)]
+Number = Annotated[float, Field(ge=-1e14, le=1e14, strict=True)]
+WholeNumber = Annotated[int, Field(ge=-(10**14), le=10**14, strict=True)]
+Name = Annotated[str, Field(min_length=1, max_length=100)]
+Value = Annotated[str, Field(min_length=1, max_length=200)]
 
 
-class Claim(BaseModel):
+class Condition(BaseModel):
+    """Which rows to use. With several values, any one of them is enough."""
+
     model_config = ConfigDict(extra="forbid")
 
+    column: Name
+    test: Literal["is", "is not", "contains", "at least", "at most"]
+    values: Annotated[list[Value], Field(min_length=1, max_length=10)]
+
+
+class Question(BaseModel):
+    """Something to work out from a table. All conditions must be true."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file: Name
+    measure: Literal["count", "sum", "average", "smallest", "largest"]
+    column: Name | None = None
+    where: Annotated[list[Condition], Field(max_length=5)] = []
+
+    @model_validator(mode="after")
+    def _column_fits_measure(self) -> "Question":
+        if (self.measure == "count") != (self.column is None):
+            raise ValueError("Every measure except count needs a column")
+        return self
+
+
+class Claim(Question):
+    """A question together with its answer."""
+
     id: Annotated[str, Field(pattern=r"^c[0-9]{1,3}$")]
-    metric: Annotated[str, Field(pattern=r"^[a-z_]{1,40}$")]
-    filter: dict[str, str] = {}
     value: WholeNumber | Number
 
 
 class Work(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    text: Annotated[str, Field(min_length=1, max_length=5000)]
-    claims: Annotated[list[Claim], Field(min_length=1, max_length=30)]
+    text: Annotated[str, Field(min_length=1, max_length=10_000)]
+    claims: Annotated[list[Claim], Field(min_length=1, max_length=MAX_CLAIMS)]
 
     @model_validator(mode="after")
     def _unique_ids(self) -> "Work":
         if len({claim.id for claim in self.claims}) != len(self.claims):
             raise ValueError("Claim IDs must be unique")
         return self
+
+
+def question_key(question: dict[str, Any]) -> str:
+    """The same text for the same question, whatever order it is written in."""
+    where = sorted([c["column"], c["test"], sorted(c["values"])] for c in question["where"])
+    return json.dumps([question["file"], question["measure"], question["column"], where])
+
+
+def problem_with(question: dict[str, Any], kinds_by_file: dict[str, dict[str, str]]) -> str | None:
+    """Say why a question cannot be answered from these files, or return None."""
+    kinds = kinds_by_file.get(question["file"])
+    if kinds is None:
+        return f"there is no file called '{question['file']}'"
+    columns = [c["column"] for c in question["where"]]
+    if question["column"] is not None:
+        columns.append(question["column"])
+    for column in columns:
+        if column not in kinds:
+            return f"'{question['file']}' has no column called '{column}'"
+    if question["column"] is not None and kinds[question["column"]] != "number":
+        return f"column '{question['column']}' does not contain only numbers"
+    for condition in question["where"]:
+        if condition["test"] in ("at least", "at most"):
+            kind = kinds[condition["column"]]
+            if len(condition["values"]) != 1:
+                return f"'{condition['test']}' needs exactly one value"
+            value = condition["values"][0]
+            fits = (kind == "number" and to_number(value) is not None) or (
+                kind == "date" and DATE.fullmatch(value)
+            )
+            if not fits:
+                test, column = condition["test"], condition["column"]
+                return f"'{test}' cannot compare '{column}' with '{value}'"
+    return None

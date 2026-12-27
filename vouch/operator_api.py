@@ -5,11 +5,11 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends
 from pydantic import Field
 
-from vouch import checking, control, jobs, registry, trust
+from vouch import checking, control, files, jobs, registry, trust
 from vouch.agent_api import WithReason
 from vouch.config import MAX_TRUST
 from vouch.db import transaction
-from vouch.deps import Conn, DataDir, require_operator, require_running
+from vouch.deps import Conn, require_operator, require_running
 from vouch.job_records import load, public_view
 
 router = APIRouter(prefix="/operator", dependencies=[Depends(require_operator)])
@@ -23,9 +23,14 @@ class Decision(WithReason):
     accept: bool
 
 
+@router.post("/files", status_code=201)
+def add_file(new: files.NewFile, conn: Conn) -> dict[str, Any]:
+    return files.add(conn, new, None)
+
+
 @router.post("/jobs", status_code=201, dependencies=[Depends(require_running)])
-def post_job(new: jobs.JobRequest, conn: Conn, data_dir: DataDir) -> dict[str, Any]:
-    return public_view(conn, jobs.post_by_operator(conn, data_dir, new))
+def post_job(new: jobs.JobRequest, conn: Conn) -> dict[str, Any]:
+    return public_view(conn, jobs.post_by_operator(conn, new))
 
 
 @router.post("/jobs/{job_id}/cancel")

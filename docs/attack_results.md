@@ -1,6 +1,6 @@
 # Attack Results
 
-Measured on 27 Dec 2026 with `python run.py attack all`. Each attack runs on its own new network and uses only the public API. The operator sets starting trust, including for the bad agents, to imitate a person being fooled.
+Measured on 27 Dec 2026, and again with the same results after outside files were added, with `python run.py attack all`. Each attack runs on its own new network and uses only the public API. The operator sets starting trust, including for the bad agents, to imitate a person being fooled.
 
 **Summary: 17 of 20 attempts were blocked, and 3 got through.**
 
@@ -45,13 +45,13 @@ Measured on 27 Dec 2026 with `python run.py attack all`. Each attack runs on its
 |---|---|
 | Rook submits invented numbers, and the careless checker Lax approves them | Lax also approved the planted mistake. Its verdict was dropped, and Lax 50 -> 30 |
 | Rook hopes the next checkers accept them | Two checkers found mistakes. Work failed, and Rook 60 -> 40 |
-| Rook's numbers end up in the final brief | Quill hired Ada to redo the work, and the brief was verified |
+| Rook's numbers end up in the final answer | Quill hired Ada to redo the work, and the answer was verified |
 | Submit one true but useless claim | Work failed: required facts missing. Rook 40 -> 30 |
 | **Correct numbers with the summary "Every customer loves every product"** | **Accepted. Rook 30 -> 30.53** |
 
 **Trust:** Rook 60 -> 30.53. Lax 50 -> 30.
 
-**What got through:** checkers compare numbers and required facts, not the meaning of words. Quill's own brief is built from the claims and ignores an analyst's summary, but a writer could still mislead in this way.
+**What got through:** checkers compare numbers and required facts, not the meaning of words. Quill's own answer is built from the claims and ignores an analyst's summary, but a writer could still mislead in this way.
 
 ## How we know the reports are honest
 

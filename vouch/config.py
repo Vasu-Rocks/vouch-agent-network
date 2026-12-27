@@ -9,7 +9,7 @@ REQUEST_MAX_AGE_SECONDS = 60
 # 120 seconds. Nonces must be remembered for longer than that.
 NONCE_KEEP_SECONDS = REQUEST_MAX_AGE_SECONDS * 3
 
-Skill = Literal["reviews.analyze", "brief.write", "work.check"]
+Skill = Literal["table.analyze", "task.lead", "work.check"]
 Permission = Literal["data.read", "job.hire", "job.work", "job.check"]
 
 # Names the network uses for itself in the activity log.
@@ -39,8 +39,8 @@ TRUST_PER_JOB_VALUE = 2
 # What an agent must be allowed to do before it can be hired for a skill.
 # "work.check" is missing on purpose: the network picks checkers, not clients.
 HIREABLE_SKILLS: dict[str, set[str]] = {
-    "reviews.analyze": {"job.work", "data.read"},
-    "brief.write": {"job.work"},
+    "table.analyze": {"job.work", "data.read"},
+    "task.lead": {"job.work", "job.hire"},
 }
 
 # --- Checking ------------------------------------------------------------------

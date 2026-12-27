@@ -54,8 +54,8 @@ def answering(response):
 
 
 @pytest.fixture
-def claims(reviews):
-    return analyse(reviews)["claims"]
+def claims(reviews, questions):
+    return analyse(reviews, questions)["claims"]
 
 
 def test_claude_gets_only_the_checked_facts(claims):
@@ -65,12 +65,12 @@ def test_claude_gets_only_the_checked_facts(claims):
         sent.append(json.loads(request.content))
         return reply(GOOD)
 
-    assert ask_claude(claims, fake_client(respond, api_key="test")) == GOOD
+    assert ask_claude("What do customers think?", claims, fake_client(respond, api_key="test")) == GOOD
     (request,) = sent
     assert request["model"] == MODEL
     message = request["messages"][0]["content"]
-    assert "- Number of reviews: 200" in message
-    assert "- Average rating for Breeze Fan: 2.98" in message
+    assert "Task: What do customers think?\n\nFacts:\n- reviews.csv, number of rows: 200" in message
+    assert "- reviews.csv, average rating where product is Breeze Fan: 2.98" in message
     assert message.count("\n- ") == len(claims)
 
 
@@ -90,7 +90,7 @@ def test_claude_gets_only_the_checked_facts(claims):
 )
 def test_every_problem_has_a_clear_reason(claims, response, reason):
     with pytest.raises(ClaudeUnavailable, match=reason):
-        ask_claude(claims, answering(response))
+        ask_claude("What do customers think?", claims, answering(response))
 
 
 def test_no_connection_has_a_clear_reason(claims):
@@ -98,7 +98,7 @@ def test_no_connection_has_a_clear_reason(claims):
         raise httpx2.ConnectError("Offline")
 
     with pytest.raises(ClaudeUnavailable, match="could not be reached"):
-        ask_claude(claims, fake_client(no_connection, api_key="test"))
+        ask_claude("What do customers think?", claims, fake_client(no_connection, api_key="test"))
 
 
 @pytest.mark.parametrize("broken, reason", [(False, "no Claude API key"), (True, "missing or has")])
@@ -112,7 +112,7 @@ def test_no_sign_in_has_a_clear_reason(claims, monkeypatch, tmp_path, broken, re
     # If a sign-in were found after all, this address would stop any real request.
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
     with pytest.raises(ClaudeUnavailable, match=reason):
-        ask_claude(claims)
+        ask_claude("What do customers think?", claims)
 
 
 # --- On the network -----------------------------------------------------------------
@@ -146,7 +146,7 @@ def test_claudes_brief_is_checked_and_accepted(net, cast):
 def test_quill_still_delivers_when_claude_does_not(net, cast, response):
     job, reason, _ = finish_brief(net, cast, response)
     assert job["state"] == "verified"
-    assert "Customers left 200 reviews" in job["result"]["text"]
+    assert "The number of rows is 200." in job["result"]["text"]
     assert reason.startswith("I used my own template, because ")
 
 
@@ -157,13 +157,13 @@ def test_network_rejects_an_invented_number_if_quill_does_not_proofread(net, cas
         def __init__(self, *args, client):
             super().__init__(*args)
 
-        def compose(self, claims):
-            return {"text": INVENTED, "claims": claims}, "I did not proofread this."
+        def compose(self, job, claims):
+            return INVENTED, "I did not proofread this."
 
     job, _, trust = finish_brief(net, cast, reply(INVENTED), CarelessWriter)
     assert job["state"] == "failed"
     assert trust == 20
 
 
-def test_checker_accepts_the_example(reviews, claims):
-    assert find_mistakes(reviews, {"text": GOOD, "claims": claims}) == {}
+def test_checker_accepts_the_example(reviews, questions, claims):
+    assert find_mistakes(reviews, {"text": GOOD, "claims": claims}, questions) == {}

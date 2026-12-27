@@ -80,7 +80,7 @@ def run(net: LocalNetwork) -> Report:
     refusal = refusal_from(register_similar_name)
     response = refusal or "Accepted."
     if impostor:
-        found = quill.get("/discover?skill=reviews.analyze&value=10")
+        found = quill.get("/discover?skill=table.analyze&value=10")
         can_be_hired = impostor.id in {agent["id"] for agent in found["candidates"]}
         response += f" It has {net.trust(impostor):g} trust, so it " + (
             "CAN take normal jobs." if can_be_hired else "cannot take jobs worth more than 5."

@@ -5,9 +5,9 @@ from tests.team import TRUTH
 
 def post_task(net, **changes):
     body = {
-        "skill": "reviews.analyze",
+        "skill": "table.analyze",
         "title": "Analyse the reviews",
-        "dataset": "reviews",
+        "files": [net.add_file("id,rating\n1,5\n").json()["id"]],
         "value": 10,
     }
     return net.operator("/jobs", **(body | changes))
@@ -19,7 +19,7 @@ def test_a_job_from_hiring_to_review(net, team):
     assert [(offer["id"], offer["client_name"]) for offer in offers] == [(job_id, "Quill")]
 
     assert team.do(team.ada, job_id, "accept").json()["state"] == "accepted"
-    assert len(net.act(team.ada, f"/jobs/{job_id}/data").json()) == 2
+    assert len(net.act(team.ada, f"/jobs/{job_id}/data").json()[0]["rows"]) == 2
     assert team.do(team.ada, job_id, "submit", work=TRUTH).json()["state"] == "checking"
     team.check(team.vera)
 
@@ -67,8 +67,8 @@ def test_only_suitable_agents_can_be_hired(net, team):
 @pytest.mark.parametrize(
     "changes, status",
     [
-        ({"dataset": "missing"}, 422),
-        ({"dataset": "../secrets"}, 422),
+        ({"files": ["file_missing"]}, 404),
+        ({"files": []}, 422),
         ({"value": 21}, 422),
         ({"reason": ""}, 422),
         ({"parent_id": "job_missing"}, 404),

@@ -103,12 +103,19 @@ def start_round(conn: sqlite3.Connection, job_id: str) -> None:
 def waiting_for(conn: sqlite3.Connection, checker_id: str) -> list[dict[str, Any]]:
     """Checks an agent still has to do. Ordered by random ID, which hides the decoy."""
     rows = conn.execute(
-        """SELECT checks.id, checks.job_id, checks.content, jobs.title, jobs.dataset
+        """SELECT checks.id, checks.job_id, checks.content, jobs.title, jobs.questions
            FROM checks JOIN jobs ON jobs.id = checks.job_id
            WHERE checker_id = ? AND verdict IS NULL ORDER BY checks.id""",
         (checker_id,),
     )
-    return [{**dict(row), "content": json.loads(row["content"])} for row in rows]
+    return [
+        {
+            **dict(row),
+            "content": json.loads(row["content"]),
+            "questions": json.loads(row["questions"]),
+        }
+        for row in rows
+    ]
 
 
 # --- Verdicts --------------------------------------------------------------------

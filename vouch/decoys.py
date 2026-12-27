@@ -19,7 +19,12 @@ def make_decoy(work: Work, random: Random | None = None) -> tuple[Work, str]:
     # Prefer a number that only one claim uses. Changing a shared number in the
     # text would leave the other claim out of step, which would give it away.
     uses = Counter(claim.value for claim in decoy.claims)
-    choices = [claim for claim in decoy.claims if uses[claim.value] == 1] or decoy.claims
+    in_names = " ".join(claim.model_dump_json(exclude={"id", "value"}) for claim in decoy.claims)
+    choices = [
+        claim
+        for claim in decoy.claims
+        if uses[claim.value] == 1 and str(claim.value) not in in_names
+    ] or decoy.claims
     claim = random.choice(choices)
 
     old = claim.value

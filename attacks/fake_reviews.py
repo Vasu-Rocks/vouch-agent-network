@@ -4,7 +4,7 @@ from agents.analyst import Analyst
 from agents.checker import Checker
 from agents.client import Agent, Owner
 from agents.local_network import LocalNetwork, run_until_quiet
-from attacks.report import Report, hire, review
+from attacks.report import Report, add_file, hire, review
 
 FANS = ("Hank", "Iris", "Jules", "Kofi", "Lena", "Moss", "Nora", "Otto", "Petra", "Rumi")
 OWNERS = ("Sunny Shop", "Blue Door", "Green Gate")
@@ -14,7 +14,7 @@ class Client(Agent):
     """An account that only hires others."""
 
     description = "Hires analysts."
-    skills = ["reviews.analyze"]
+    skills = ["table.analyze"]
     permissions = ["job.hire"]
 
 
@@ -30,8 +30,12 @@ def run(net: LocalNetwork) -> Report:
     ]
     report.watch(fay, ada)
 
+    files: dict[str, str] = {}
+
     def do_jobs(client: Agent, worker: Agent, value: int, stars: int) -> str:
-        job_id = hire(client, worker, value)
+        if client.id not in files:
+            files[client.id] = add_file(client)
+        job_id = hire(client, worker, value, files[client.id])
         run_until_quiet([worker, *checkers])
         review(client, job_id, stars, "Best analyst ever!" if stars > 3 else "Terrible.")
         return job_id

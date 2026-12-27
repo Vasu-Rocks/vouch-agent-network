@@ -14,7 +14,6 @@ from vouch import agent_api, db, events, operator_api, registry, trust
 from vouch.deps import Conn, require_running
 from vouch.job_records import load, public_view
 
-DATA_DIR = Path(__file__).parent.parent / "data"
 STATIC_DIR = Path(__file__).parent / "static"
 
 # The dashboard may only run its own script, even if unsafe text got into the page.
@@ -30,7 +29,6 @@ DASHBOARD_HEADERS = {
 def create_app(
     db_path: str | Path,
     operator_token: str,
-    data_dir: Path = DATA_DIR,
     clock: Callable[[], float] = time.time,
 ) -> FastAPI:
     if len(operator_token) < 16:
@@ -39,7 +37,6 @@ def create_app(
     app = FastAPI(title="Vouch")
     app.state.db_path = db_path
     app.state.operator_token = operator_token
-    app.state.data_dir = data_dir
     app.state.clock = clock
     app.state.attack_reports = []
 

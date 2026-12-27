@@ -8,21 +8,19 @@ Any unfinished job can be cancelled. checking.py handles everything after the
 work is submitted.
 """
 
-import csv
 import json
 import secrets
 import sqlite3
-from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from vouch import checking, discovery, events, registry, trust
+from vouch import checking, discovery, events, files, registry, trust
 from vouch.config import MAX_JOB_VALUE, Skill
 from vouch.db import transaction
 from vouch.job_records import FINISHED, load, name_of, require_state, set_state
-from vouch.work import Reason, Work
+from vouch.work import MAX_QUESTIONS, Question, Reason, Work, problem_with
 
 
 class JobRequest(BaseModel):
@@ -30,7 +28,9 @@ class JobRequest(BaseModel):
 
     skill: Skill
     title: Annotated[str, Field(min_length=3, max_length=120)]
-    dataset: Annotated[str, Field(pattern=r"^[a-z_]{1,40}$")]
+    files: Annotated[list[str], Field(min_length=1, max_length=files.MAX_FILES_PER_JOB)]
+    # With no questions, the worker describes the files using agreed defaults.
+    questions: Annotated[list[Question], Field(max_length=MAX_QUESTIONS)] = []
     value: Annotated[int, Field(ge=1, le=MAX_JOB_VALUE)]
     reason: Reason
 
@@ -44,21 +44,20 @@ class AgentJobRequest(JobRequest):
 # --- Hiring ----------------------------------------------------------------------
 
 
-def post_by_operator(conn: sqlite3.Connection, data_dir: Path, new: JobRequest) -> sqlite3.Row:
+def post_by_operator(conn: sqlite3.Connection, new: JobRequest) -> sqlite3.Row:
     """The network chooses the worker. The person only describes the job."""
     with transaction(conn):
         choice = discovery.rank(conn, None, new.skill, new.value)
         if not choice["candidates"]:
             raise HTTPException(409, "No suitable agent is available for this job")
-        return _create(conn, data_dir, new, None, choice["candidates"][0]["id"], choice)
+        return _create(conn, new, None, choice["candidates"][0]["id"], choice, parent=None)
 
 
-def hire(
-    conn: sqlite3.Connection, data_dir: Path, client: dict[str, Any], new: AgentJobRequest
-) -> sqlite3.Row:
+def hire(conn: sqlite3.Connection, client: dict[str, Any], new: AgentJobRequest) -> sqlite3.Row:
     """An agent hires another agent that the network agrees is suitable."""
     with transaction(conn):
         registry.require_active(conn, client["id"])
+        parent = None
         if new.parent_id:
             parent = load(conn, new.parent_id)
             if parent["worker_id"] != client["id"]:
@@ -72,25 +71,29 @@ def hire(
         choice = discovery.rank(conn, client["id"], new.skill, new.value)
         if new.worker_id not in {agent["id"] for agent in choice["candidates"]}:
             raise HTTPException(409, "That agent is not suitable for this job")
-        return _create(conn, data_dir, new, client["id"], new.worker_id, choice)
+        return _create(conn, new, client["id"], new.worker_id, choice, parent)
 
 
 def _create(
     conn: sqlite3.Connection,
-    data_dir: Path,
     new: JobRequest,
     client_id: str | None,
     worker_id: str,
     choice: dict[str, Any],
+    parent: sqlite3.Row | None,
 ) -> sqlite3.Row:
-    if not _dataset_path(data_dir, new.dataset).is_file():
-        raise HTTPException(422, "Unknown dataset")
+    kinds_by_file = files.attach(conn, new.files, client_id, parent)
+    questions = [question.model_dump() for question in new.questions]
+    for number, question in enumerate(questions, start=1):
+        problem = problem_with(question, kinds_by_file)
+        if problem:
+            raise HTTPException(422, f"Question {number} cannot be answered: {problem}")
     job_id = f"job_{secrets.token_hex(8)}"
     now = events.now_text()
     conn.execute(
         """INSERT INTO jobs (id, parent_id, retry_of, client_id, worker_id, skill, title,
-                             dataset, value, state, choice, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'offered', ?, ?, ?)""",
+                             files, questions, value, state, choice, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'offered', ?, ?, ?)""",
         (
             job_id,
             getattr(new, "parent_id", None),
@@ -99,7 +102,8 @@ def _create(
             worker_id,
             new.skill,
             new.title,
-            new.dataset,
+            json.dumps(new.files),
+            json.dumps(questions),
             new.value,
             json.dumps(choice),
             now,
@@ -206,9 +210,9 @@ def review(
 
 
 def read_data(
-    conn: sqlite3.Connection, data_dir: Path, agent: dict[str, Any], job_id: str
-) -> list[dict[str, str]]:
-    """Give a dataset to the job's worker or current checker, and to nobody else."""
+    conn: sqlite3.Connection, agent: dict[str, Any], job_id: str
+) -> list[dict[str, Any]]:
+    """Give a job's files to its worker or current checker, and to nobody else."""
     with transaction(conn):
         registry.require_active(conn, agent["id"])
         job = load(conn, job_id)
@@ -219,26 +223,21 @@ def read_data(
         ).fetchone()
         if not (is_worker or is_checker):
             raise HTTPException(403, "Only the job's worker or current checker can read its data")
+        tables = files.read(conn, json.loads(job["files"]))
         events.record(
             conn,
             actor=agent["id"],
             action="data.read",
             subject=job_id,
-            reason=f"{agent['name']} read '{job['dataset']}' to "
+            reason=f"{agent['name']} read {', '.join(table.name for table in tables)} to "
             f"{'do' if is_worker else 'check'} this job.",
         )
-    with _dataset_path(data_dir, job["dataset"]).open(encoding="utf-8", newline="") as file:
-        return list(csv.DictReader(file))
-
-
-def _dataset_path(data_dir: Path, name: str) -> Path:
-    # Names contain only letters and underscores, so they cannot leave the folder.
-    return data_dir / f"{name}.csv"
+    return [table.as_dict() for table in tables]
 
 
 def offers_for(conn: sqlite3.Connection, worker_id: str) -> list[dict[str, Any]]:
     rows = conn.execute(
-        """SELECT id, client_id, skill, title, dataset, value FROM jobs
+        """SELECT id, client_id, skill, title, value FROM jobs
            WHERE worker_id = ? AND state = 'offered' ORDER BY created_at""",
         (worker_id,),
     ).fetchall()

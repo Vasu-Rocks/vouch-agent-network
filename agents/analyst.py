@@ -1,51 +1,78 @@
-"""Analysts such as Ada: read the reviews and turn them into numbered claims."""
+"""Analysts such as Ada: answer questions about any table with numbered claims."""
 
 from collections.abc import Sequence
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 from agents.client import Agent
-from agents.definitions import LOW_RATING, METRICS, THEMES, describe
+from agents.definitions import Question, Table, default_questions, describe
+from vouch.tables import to_number
 
 Row = dict[str, str]
 
 
-def _matches(row: Row, filters: dict[str, str]) -> bool:
-    if "product" in filters and row["product"] != filters["product"]:
+def _matches(row: Row, condition: dict[str, Any], kind: str) -> bool:
+    cell, test, values = row[condition["column"]], condition["test"], condition["values"]
+    if test == "contains":
+        return any(value.casefold() in cell.casefold() for value in values)
+    if test in ("is", "is not"):
+        if kind == "number":
+            same = bool(cell) and to_number(cell) in map(to_number, values)
+        else:
+            same = cell in values
+        return same == (test == "is")
+    if not cell:
         return False
-    if "theme" in filters:
-        text = row["text"].lower()
-        return any(phrase in text for phrase in THEMES[filters["theme"]])
-    return True
+    left, right = (to_number(cell), to_number(values[0])) if kind == "number" else (cell, values[0])
+    return left >= right if test == "at least" else left <= right
 
 
-def measure(rows: Sequence[Row], metric: str, filters: dict[str, str]) -> int | float:
-    ratings = [int(row["rating"]) for row in rows if _matches(row, filters)]
-    if metric == "review_count":
-        return len(ratings)
-    if metric == "low_rating_count":
-        return sum(rating <= LOW_RATING for rating in ratings)
-    average = Decimal(sum(ratings)) / len(ratings)
-    return float(average.quantize(Decimal("0.01"), ROUND_HALF_UP))
+def _plain(number: Decimal) -> int | float:
+    return int(number) if number == int(number) else float(number)
 
 
-def analyse(rows: Sequence[Row]) -> dict:
-    """Measure everything, each product, and what the low ratings complain about."""
-    products = sorted({row["product"] for row in rows})
-    questions = [(metric, {}) for metric in METRICS]
-    questions += [("average_rating", {"product": product}) for product in products]
-    questions += [("low_rating_count", {"theme": theme}) for theme in THEMES]
-
-    claims = [
-        {"id": f"c{number}", "metric": metric, "filter": f, "value": measure(rows, metric, f)}
-        for number, (metric, f) in enumerate(questions, start=1)
+def measure(table: Table, q: Question) -> int | float | None:
+    """The answer to a question, or None if there is nothing to measure."""
+    kinds = table["kinds"]
+    rows = [
+        row
+        for row in table["rows"]
+        if all(_matches(row, c, kinds[c["column"]]) for c in q["where"])
     ]
-    text = "\n".join(f"{describe(claim)}: {claim['value']}." for claim in claims)
-    return {"text": text, "claims": claims}
+    if q["measure"] == "count":
+        return len(rows)
+    numbers = [to_number(row[q["column"]]) for row in rows if row[q["column"]]]
+    if q["measure"] == "sum":
+        return _plain(sum(numbers, Decimal(0)))
+    if not numbers:
+        return None
+    if q["measure"] == "smallest":
+        return _plain(min(numbers))
+    if q["measure"] == "largest":
+        return _plain(max(numbers))
+    return _plain((sum(numbers) / len(numbers)).quantize(Decimal("0.01"), ROUND_HALF_UP))
+
+
+def analyse(tables: Sequence[Table], questions: Sequence[Question] = ()) -> dict[str, Any]:
+    """Answer every question that has an answer, and say which ones do not."""
+    by_name = {table["name"]: table for table in tables}
+    claims, lines = [], []
+    for q in questions or default_questions(tables):
+        value = measure(by_name[q["file"]], q)
+        if value is None:
+            lines.append(f"No data to work out the {describe(q)}.")
+        else:
+            claims.append({**q, "id": f"c{len(claims) + 1}", "value": value})
+            lines.append(f"The {describe(q)} is {value}.")
+    if not claims:  # Work needs at least one claim, so state the size of the file.
+        rows = Question(file=tables[0]["name"], measure="count", column=None, where=[])
+        claims.append({**rows, "id": "c1", "value": len(tables[0]["rows"])})
+    return {"text": "\n".join(lines), "claims": claims}
 
 
 class Analyst(Agent):
-    description = "Turns customer reviews into numbered, checkable facts."
-    skills = ["reviews.analyze"]
+    description = "Answers questions about any table with numbered, checkable facts."
+    skills = ["table.analyze"]
     permissions = ["data.read", "job.work"]
 
     def step(self) -> bool:
@@ -53,12 +80,13 @@ class Analyst(Agent):
         if not offers:
             return False
         job = offers[0]
-        self.post(f"/jobs/{job['id']}/accept", {"reason": "I can measure these reviews."})
-        rows = self.get(f"/jobs/{job['id']}/data")
-        work = self.do_work(rows)
-        reason = f"I measured {len(rows)} reviews and made {len(work['claims'])} claims."
+        self.post(f"/jobs/{job['id']}/accept", {"reason": "I can work with these tables."})
+        tables = self.get(f"/jobs/{job['id']}/data")
+        work = self.do_work(tables, self.get(f"/jobs/{job['id']}")["questions"])
+        rows = sum(len(table["rows"]) for table in tables)
+        reason = f"I measured {rows} rows and made {len(work['claims'])} claims."
         self.post(f"/jobs/{job['id']}/submit", {"work": work, "reason": reason})
         return True
 
-    def do_work(self, rows: Sequence[Row]) -> dict:
-        return analyse(rows)
+    def do_work(self, tables: Sequence[Table], questions: Sequence[Question]) -> dict[str, Any]:
+        return analyse(tables, questions)

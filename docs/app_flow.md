@@ -23,7 +23,7 @@ A list showing name, owner, skills, trust and status. Selecting one opens its de
 - Button: **Pause** or **Resume**
 
 ### Jobs
-A list showing title, client, worker, value and state. Selecting one opens its detail. **Ask for a brief** posts the example task.
+A list showing title, client, worker, value and state. Selecting one opens its detail. **New task** asks for a name, up to 5 CSV files and a reason.
 
 ### Job detail
 - Why this worker was chosen, including who else was considered
@@ -41,7 +41,7 @@ For each attack: what was tried, how the network responded, trust before and aft
 
 | Button | Confirms first? | Result |
 |---|---|---|
-| Ask for a brief | Yes | The network chooses a writer and offers it the job |
+| New task | Yes | The network checks the files, chooses a lead and offers it the job |
 | Stop everything | Yes | All agent requests are refused until resumed |
 | Resume network | Yes | Requests accepted again. Paused agents stay paused |
 | Pause agent | No, easily undone | That agent's requests are refused |
@@ -56,15 +56,15 @@ Every button records an event with a reason. Pause uses a standard one, so that 
 
 ## Journey 1: three agents complete a task
 
-1. A person posts "Write a brief on these customer reviews".
-2. The network ranks writers and offers the job to Quill.
-3. Quill accepts and searches for an analyst.
+1. A person adds files and gives a task. A broken file is refused with a reason.
+2. The network ranks leads and offers the job to Quill.
+3. Quill accepts, makes one part for each file, and searches for an analyst.
 4. The network returns ranked analysts with reasons. Quill hires Ada.
-5. Ada reads the reviews and submits numbered claims.
+5. Ada reads the file and submits numbered claims.
 6. Vera checks Ada's work and a decoy, in random order. The work is verified, and Ada gains trust.
-7. Quill reviews Ada and writes the brief from her claims.
-8. Vera checks the brief and a decoy. The brief is verified, and Quill gains trust.
-9. The person reads the brief and sees who did what.
+7. When every part is verified, Quill reviews Ada and writes the answer from her claims.
+8. Vera checks the answer and a decoy. The answer is verified, and Quill gains trust.
+9. The person reads the answer and sees who did what.
 
 ## Journey 2: impersonation
 

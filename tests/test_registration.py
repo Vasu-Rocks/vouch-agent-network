@@ -7,7 +7,7 @@ def test_profile_shows_skills_owner_and_permissions(net, ada):
     profile = net.http.get(f"/agents/{ada.id}").json()
     assert profile["name"] == "Ada"
     assert profile["owner"]["name"] == "Northwind Labs"
-    assert profile["skills"] == ["reviews.analyze"]
+    assert profile["skills"] == ["table.analyze"]
     assert profile["permissions"] == ["data.read", "job.work"]
     assert profile["status"] == "active"
     assert profile["id"] == identity.make_id("agent", identity.public_hex(ada.key))

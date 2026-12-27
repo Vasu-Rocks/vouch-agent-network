@@ -43,7 +43,7 @@ def test_failed_work_can_be_redone_by_the_next_agent(net, team):
     failed = team.submitted(work=wrong_work())
     team.check(assigned(team, team.vera, omar))
     team.check(assigned(team, team.vera, omar))
-    found = net.act(team.quill, "/discover?skill=reviews.analyze&value=10").json()
+    found = net.act(team.quill, "/discover?skill=table.analyze&value=10").json()
     assert [agent["name"] for agent in found["candidates"]] == ["Ben", "Ada"]
     retry = team.hire(team.ben, retry_of=failed)
     assert team.job(retry)["retry_of"] == failed
@@ -128,7 +128,7 @@ def test_nothing_reveals_which_copy_is_the_decoy(net, team):
     job_id = team.submitted()
     items = team.checks(team.vera)
     assert [set(item) for item in items] == [
-        {"id", "job_id", "content", "title", "dataset"}
+        {"id", "job_id", "content", "title", "questions"}
     ] * 2
     job = team.job(job_id)
     assert job["result"] is None

@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from vouch import events
+from vouch import events, files
 
 FINISHED = ("verified", "failed", "cancelled")
 
@@ -54,7 +54,8 @@ def public_view(conn: sqlite3.Connection, job: sqlite3.Row) -> dict[str, Any]:
         "worker": {"id": job["worker_id"], "name": name_of(conn, job["worker_id"])},
         "skill": job["skill"],
         "title": job["title"],
-        "dataset": job["dataset"],
+        "files": files.describe(conn, json.loads(job["files"])),
+        "questions": json.loads(job["questions"]),
         "value": job["value"],
         "state": job["state"],
         "choice": json.loads(job["choice"]),
