@@ -1,4 +1,4 @@
-# Vercel serves only the dashboard. The Python server runs on Render.
+# Vercel serves only the dashboard. The Python server runs on Railway.
 /*
 !/vercel.json
 !/vouch

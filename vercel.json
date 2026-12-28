@@ -6,8 +6,8 @@
   "outputDirectory": "vouch/static",
   "rewrites": [
     { "source": "/static/:file", "destination": "/:file" },
-    { "source": "/:path(site|copies|status|example|agents|jobs|events|attacks|operator)", "destination": "https://vouch-agent-network.onrender.com/:path" },
-    { "source": "/:path(agents|jobs|operator)/:rest*", "destination": "https://vouch-agent-network.onrender.com/:path/:rest*" }
+    { "source": "/:path(site|copies|status|example|agents|jobs|events|attacks|operator)", "destination": "https://vouch-agent-network-production.up.railway.app/:path" },
+    { "source": "/:path(agents|jobs|operator)/:rest*", "destination": "https://vouch-agent-network-production.up.railway.app/:path/:rest*" }
   ],
   "headers": [
     {

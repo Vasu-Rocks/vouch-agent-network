@@ -104,7 +104,7 @@ Competition/
   tests/
   run.py                 single entry point
   website.py             public version: a private copy for each visitor, with limits
-  render.yaml            hosting settings for the server
+  .python-version        Python version for the hosted server
   vercel.json            hosting settings for the dashboard
   requirements.txt
   README.md

@@ -87,9 +87,10 @@ Requested by the user on 27 Dec, before the report. Design: [task_workflow.md](t
 - [x] Create the public GitHub repository: https://github.com/Vasu-Rocks/vouch-agent-network
 - [ ] User records the demo video and gets a link that opens without signing in
 - [ ] User prepares their resume as PDF or DOCX
-- [x] Decide whether to host a live version: yes, with the dashboard on Vercel and the server on Render
+- [x] Decide whether to host a live version: yes, with the dashboard on Vercel and the server on Railway
 - [x] Build the public version: private copies, limits, and a Settings page for the AI model
-- [ ] Deploy it by following `docs/deploy.md` (needs the user's accounts), then add the link to the README
+- [x] Deploy the server on Railway, and test it there
+- [ ] Deploy the dashboard on Vercel, then add the link to the README
 - [ ] Open every link in a private browser window
 - [ ] Check that no keys, tokens or personal details are included
 - [ ] Practise explaining the code and making a small change
@@ -184,3 +185,4 @@ Add entries as they happen. The report needs real examples, not ones remembered 
 | 28 Dec | Testing the fourth attack | The test expected the careless checker to be caught every time, but checkers are picked at random, so it failed in about 1 run of 9 | Traced the cause and corrected the test. The network had acted correctly |
 | 28 Dec | Planning the live version | A read-only page would have been easier, but judges could not have tried anything | The user chose a full version. Each visitor now gets a private copy (`website.py`) |
 | 28 Dec | Testing the API key setting | The test expected the key in a different request header from the one the Claude package uses | Looked at the real request, which goes only to Anthropic's address, and corrected the test |
+| 28 Dec | Choosing a host | It recommended Render's free plan, but Render asked for a payment card | Moved the server to Railway, which needs no card. All four attacks gave the same results there |
