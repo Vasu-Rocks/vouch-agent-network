@@ -23,7 +23,7 @@ Hosted this way, the server shows no pages. Its own address gives only a short m
 ## 2. Vercel (frontend)
 
 1. Sign in at https://vercel.com with GitHub.
-2. Select **Add New**, then **Project**, and import the repository.
+2. Select **Add New**, then **Project**. Import the repository, or upload a folder that holds only `vercel.json` and `vouch/static`. An uploaded site must be uploaded again after each change.
 3. Leave every setting as it is, because [vercel.json](../vercel.json) already has them. Select **Deploy**.
 4. Open the address in a private window. Select **Use the example reviews**, then **Start**.
 

@@ -90,7 +90,7 @@ Requested by the user on 27 Dec, before the report. Design: [task_workflow.md](t
 - [x] Decide whether to host a live version: yes, with the dashboard on Vercel and the server on Railway
 - [x] Build the public version: private copies, limits, and a Settings page for the AI model
 - [x] Deploy the server on Railway, and test it there
-- [ ] Deploy the dashboard on Vercel, then add the link to the README
+- [x] Deploy the dashboard on Vercel, test the whole website, and add the link to the README: https://vouch-agent-network.vercel.app
 - [ ] Open every link in a private browser window
 - [ ] Check that no keys, tokens or personal details are included
 - [ ] Practise explaining the code and making a small change
